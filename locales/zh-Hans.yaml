@@ -1,11 +1,12 @@
 appName: DR 启动器
-searchPlaceholder: 搜索程序
-noResults: 没有匹配的程序
+searchPlaceholder: 开始键入...
+application: 应用程序
+internetShortcut: Internet 快捷方式应用程序
+runAsAdministrator: "以管理员身份运行（{shortcut}）"
+runAsUser: "以其他用户身份运行（{shortcut}）"
+openContainingFolder: "打开所在文件夹（{shortcut}）"
+openInConsole: "在控制台中打开路径（{shortcut}）"
 trayTooltip: "DR 启动器（{hotkey}）"
-hintSelect: 选择
-hintOpen: 打开
-hintOpenFolder: 打开文件所在位置
-hintClose: 关闭
 showLauncher: 显示启动器
 reloadPrograms: 重新加载程序
 hotkeyUnavailable: "{hotkey} 已被其他应用占用"

@@ -43,8 +43,12 @@ func For(cx *core.Scope) Messages {
 // its method, for the TSX declarations of the messages
 // (tsx.RegisterMessages).
 var Parameters = map[string][]string{
-	"TrayTooltip":       {"hotkey"},
-	"HotkeyUnavailable": {"hotkey"},
+	"RunAsAdministrator":   {"shortcut"},
+	"RunAsUser":            {"shortcut"},
+	"OpenContainingFolder": {"shortcut"},
+	"OpenInConsole":        {"shortcut"},
+	"TrayTooltip":          {"hotkey"},
+	"HotkeyUnavailable":    {"hotkey"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -52,9 +56,13 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts             map[string]string
-	TrayTooltip       func(hotkey string) string
-	HotkeyUnavailable func(hotkey string) string
+	Texts                map[string]string
+	RunAsAdministrator   func(shortcut string) string
+	RunAsUser            func(shortcut string) string
+	OpenContainingFolder func(shortcut string) string
+	OpenInConsole        func(shortcut string) string
+	TrayTooltip          func(hotkey string) string
+	HotkeyUnavailable    func(hotkey string) string
 }
 
 var supplied = map[string]Translation{}
@@ -63,11 +71,8 @@ var supplied = map[string]Translation{}
 const (
 	textAppName = iota
 	textSearchPlaceholder
-	textNoResults
-	textHintSelect
-	textHintOpen
-	textHintOpenFolder
-	textHintClose
+	textApplication
+	textInternetShortcut
 	textShowLauncher
 	textReloadPrograms
 	textQuit
@@ -79,11 +84,8 @@ const (
 var keyOfText = [numTexts]string{
 	"appName",
 	"searchPlaceholder",
-	"noResults",
-	"hintSelect",
-	"hintOpen",
-	"hintOpenFolder",
-	"hintClose",
+	"application",
+	"internetShortcut",
 	"showLauncher",
 	"reloadPrograms",
 	"quit",
@@ -92,23 +94,17 @@ var keyOfText = [numTexts]string{
 // textsEn are the messages without arguments in en.
 var textsEn = i18n.NewTexts(""+
 	"DR Launcher"+
-	"Search programs"+
-	"No matching programs"+
-	"Select"+
-	"Open"+
-	"Open file location"+
-	"Close"+
+	"Start typing..."+
+	"Application"+
+	"Internet shortcut application"+
 	"Show launcher"+
 	"Reload programs"+
 	"Quit",
 	[]uint16{
 		11,
 		15,
-		20,
-		6,
-		4,
-		18,
-		5,
+		11,
+		29,
 		13,
 		15,
 		4,
@@ -117,23 +113,17 @@ var textsEn = i18n.NewTexts(""+
 // textsZhHans are the messages without arguments in zh-Hans.
 var textsZhHans = i18n.NewTexts(""+
 	"DR 启动器"+
-	"搜索程序"+
-	"没有匹配的程序"+
-	"选择"+
-	"打开"+
-	"打开文件所在位置"+
-	"关闭"+
+	"开始键入..."+
+	"应用程序"+
+	"Internet 快捷方式应用程序"+
 	"显示启动器"+
 	"重新加载程序"+
 	"退出",
 	[]uint16{
 		12,
+		15,
 		12,
-		21,
-		6,
-		6,
-		24,
-		6,
+		33,
 		15,
 		18,
 		6,
@@ -193,6 +183,18 @@ func Supply(lang string, t Translation) {
 		}
 	}
 	s := supplied[lang]
+	if t.RunAsAdministrator != nil {
+		s.RunAsAdministrator = t.RunAsAdministrator
+	}
+	if t.RunAsUser != nil {
+		s.RunAsUser = t.RunAsUser
+	}
+	if t.OpenContainingFolder != nil {
+		s.OpenContainingFolder = t.OpenContainingFolder
+	}
+	if t.OpenInConsole != nil {
+		s.OpenInConsole = t.OpenInConsole
+	}
 	if t.TrayTooltip != nil {
 		s.TrayTooltip = t.TrayTooltip
 	}
@@ -221,23 +223,132 @@ func AppName(cx *core.Scope) string { return For(cx).AppName() }
 // AppName is the package's AppName in the language of msgs.
 func (msgs Messages) AppName() string { return msgs.text(textAppName) }
 
-// SearchPlaceholder says "Search programs"
+// SearchPlaceholder says "Start typing..."
 // in the language the app shows under cx.
 //
-// The launcher's search box before anything is typed.
+// The launcher's search box before anything is typed, as PowerToys Run words it.
 func SearchPlaceholder(cx *core.Scope) string { return For(cx).SearchPlaceholder() }
 
 // SearchPlaceholder is the package's SearchPlaceholder in the language of msgs.
 func (msgs Messages) SearchPlaceholder() string { return msgs.text(textSearchPlaceholder) }
 
-// NoResults says "No matching programs"
+// Application says "Application"
 // in the language the app shows under cx.
 //
-// Shown under the search box when the query matches nothing.
-func NoResults(cx *core.Scope) string { return For(cx).NoResults() }
+// The line under a program's name in the results, for a shortcut or an executable.
+func Application(cx *core.Scope) string { return For(cx).Application() }
 
-// NoResults is the package's NoResults in the language of msgs.
-func (msgs Messages) NoResults() string { return msgs.text(textNoResults) }
+// Application is the package's Application in the language of msgs.
+func (msgs Messages) Application() string { return msgs.text(textApplication) }
+
+// InternetShortcut says "Internet shortcut application"
+// in the language the app shows under cx.
+//
+// The line under a program's name in the results, for an Internet shortcut (.url).
+func InternetShortcut(cx *core.Scope) string { return For(cx).InternetShortcut() }
+
+// InternetShortcut is the package's InternetShortcut in the language of msgs.
+func (msgs Messages) InternetShortcut() string { return msgs.text(textInternetShortcut) }
+
+// RunAsAdministrator says "Run as administrator ({shortcut})"
+// in the language the app shows under cx.
+//
+// Tooltip of a result's button that starts the program elevated; shortcut is its key, Ctrl+Shift+Enter.
+func RunAsAdministrator(cx *core.Scope, shortcut string) string {
+	return For(cx).RunAsAdministrator(shortcut)
+}
+
+// RunAsAdministrator is the package's RunAsAdministrator in the language of msgs.
+func (msgs Messages) RunAsAdministrator(shortcut string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RunAsAdministrator(shortcut))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].RunAsAdministrator; f != nil {
+			return f(shortcut)
+		}
+		switch lang {
+		case "", "en":
+			return "Run as administrator (" + msgs.arg(shortcut) + ")"
+		case "zh-Hans":
+			return "以管理员身份运行（" + shortcut + "）"
+		}
+	}
+}
+
+// RunAsUser says "Run as different user ({shortcut})"
+// in the language the app shows under cx.
+//
+// Tooltip of a result's button that starts the program as another account; shortcut is its key, Ctrl+Shift+U.
+func RunAsUser(cx *core.Scope, shortcut string) string { return For(cx).RunAsUser(shortcut) }
+
+// RunAsUser is the package's RunAsUser in the language of msgs.
+func (msgs Messages) RunAsUser(shortcut string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RunAsUser(shortcut))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].RunAsUser; f != nil {
+			return f(shortcut)
+		}
+		switch lang {
+		case "", "en":
+			return "Run as different user (" + msgs.arg(shortcut) + ")"
+		case "zh-Hans":
+			return "以其他用户身份运行（" + shortcut + "）"
+		}
+	}
+}
+
+// OpenContainingFolder says "Open containing folder ({shortcut})"
+// in the language the app shows under cx.
+//
+// Tooltip of a result's button that shows the program's file in Explorer; shortcut is its key, Ctrl+Shift+E.
+func OpenContainingFolder(cx *core.Scope, shortcut string) string {
+	return For(cx).OpenContainingFolder(shortcut)
+}
+
+// OpenContainingFolder is the package's OpenContainingFolder in the language of msgs.
+func (msgs Messages) OpenContainingFolder(shortcut string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenContainingFolder(shortcut))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].OpenContainingFolder; f != nil {
+			return f(shortcut)
+		}
+		switch lang {
+		case "", "en":
+			return "Open containing folder (" + msgs.arg(shortcut) + ")"
+		case "zh-Hans":
+			return "打开所在文件夹（" + shortcut + "）"
+		}
+	}
+}
+
+// OpenInConsole says "Open path in console ({shortcut})"
+// in the language the app shows under cx.
+//
+// Tooltip of a result's button that opens a command prompt in the program's folder; shortcut is its key, Ctrl+Shift+C.
+func OpenInConsole(cx *core.Scope, shortcut string) string { return For(cx).OpenInConsole(shortcut) }
+
+// OpenInConsole is the package's OpenInConsole in the language of msgs.
+func (msgs Messages) OpenInConsole(shortcut string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenInConsole(shortcut))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].OpenInConsole; f != nil {
+			return f(shortcut)
+		}
+		switch lang {
+		case "", "en":
+			return "Open path in console (" + msgs.arg(shortcut) + ")"
+		case "zh-Hans":
+			return "在控制台中打开路径（" + shortcut + "）"
+		}
+	}
+}
 
 // TrayTooltip says "DR Launcher ({hotkey})"
 // in the language the app shows under cx.
@@ -262,42 +373,6 @@ func (msgs Messages) TrayTooltip(hotkey string) string {
 		}
 	}
 }
-
-// HintSelect says "Select"
-// in the language the app shows under cx.
-//
-// Footer hint beside the Up and Down keys.
-func HintSelect(cx *core.Scope) string { return For(cx).HintSelect() }
-
-// HintSelect is the package's HintSelect in the language of msgs.
-func (msgs Messages) HintSelect() string { return msgs.text(textHintSelect) }
-
-// HintOpen says "Open"
-// in the language the app shows under cx.
-//
-// Footer hint beside the Enter key, which starts the selected program.
-func HintOpen(cx *core.Scope) string { return For(cx).HintOpen() }
-
-// HintOpen is the package's HintOpen in the language of msgs.
-func (msgs Messages) HintOpen() string { return msgs.text(textHintOpen) }
-
-// HintOpenFolder says "Open file location"
-// in the language the app shows under cx.
-//
-// Footer hint beside Ctrl+Enter, which shows the program in Explorer.
-func HintOpenFolder(cx *core.Scope) string { return For(cx).HintOpenFolder() }
-
-// HintOpenFolder is the package's HintOpenFolder in the language of msgs.
-func (msgs Messages) HintOpenFolder() string { return msgs.text(textHintOpenFolder) }
-
-// HintClose says "Close"
-// in the language the app shows under cx.
-//
-// Footer hint beside the Esc key, which hides the launcher.
-func HintClose(cx *core.Scope) string { return For(cx).HintClose() }
-
-// HintClose is the package's HintClose in the language of msgs.
-func (msgs Messages) HintClose() string { return msgs.text(textHintClose) }
 
 // ShowLauncher says "Show launcher"
 // in the language the app shows under cx.

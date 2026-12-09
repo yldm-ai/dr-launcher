@@ -6,29 +6,104 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/nsgo-dev/nsgo/icons/lucide"
 
+	"dr-launcher/internal/accent"
 	"dr-launcher/internal/programs"
 	"dr-launcher/locales"
 )
 
-// MaxResults is how many programs the launcher lists.
-const MaxResults = 8
+// The launcher's measurements, in points, are PowerToys Run's
+// (src/modules/launcher/PowerLauncher in https://github.com/microsoft/PowerToys:
+// MainWindow.xaml, LauncherControl.xaml, ResultList.xaml, Styles/Styles.xaml).
+const (
+	// WindowWidth is MainWindow's Width.
+	WindowWidth = 640
+	// SearchBoxHeight is LauncherControl's: its 32 high row inside 12
+	// above and below. The search box's border adds 4 above and 3 below.
+	SearchBoxHeight = 56
+	// VisibleResults is how many results show before the list scrolls,
+	// PowerToys Run's default MaximumNumberOfResults.
+	VisibleResults = 4
+	// rowPitch is a result's ListViewItem: a 44 high grid inside 4 of
+	// padding and a 1 border on each side, then 2 below.
+	rowPitch = 56
+	// listTop is the space above the first result.
+	listTop = 12
+	// ListMaxHeight is ResultsViewModel.MaxHeight.
+	ListMaxHeight = VisibleResults*rowPitch + 16
+	// MaxResults is how many programs the list holds, to scroll through.
+	MaxResults = 30
+)
 
-// launchProgram starts a program; tests replace it.
-var launchProgram = programs.Launch
+// These start programs; tests replace them.
+var (
+	launchProgram  = programs.Launch
+	launchAsAdmin  = programs.LaunchAsAdministrator
+	launchAsUser   = programs.LaunchAsUser
+	openConsole    = programs.OpenConsole
+	revealInFolder = func(cx *core.Scope, path string) {
+		desktop.RevealFile(cx, path, func(err error) { logIfErr(path, err) })
+	}
+)
 
-// Launcher is the search box and its results, in the Fluent style of
-// Windows 11. Up and Down move the selection, Enter starts the selected
-// program, Ctrl+Enter shows it in Explorer, and Escape hides the
-// launcher, as in Flow Launcher.
+func logIfErr(what string, err error) {
+	if err != nil {
+		log.Printf("%s: %v", what, err)
+	}
+}
+
+// action is one of the buttons a selected or hovered result shows, the
+// Program plugin's context menu: PowerToys Run's glyph, key and label.
+type action struct {
+	id       string
+	glyph    string
+	key      string
+	label    func(cx *core.Scope, shortcut string) string
+	appsOnly bool // not for Internet shortcuts
+	run      func(cx *core.Scope, path string)
+}
+
+var actions = []action{
+	{"admin", glyphAdmin, "ctrl+shift+enter", locales.RunAsAdministrator, true,
+		func(cx *core.Scope, path string) { goRun(path, launchAsAdmin) }},
+	{"user", glyphOtherUser, "ctrl+shift+u", locales.RunAsUser, true,
+		func(cx *core.Scope, path string) { goRun(path, launchAsUser) }},
+	{"folder", glyphFolder, "ctrl+shift+e", locales.OpenContainingFolder, false,
+		func(cx *core.Scope, path string) { revealInFolder(cx, path) }},
+	{"console", glyphConsole, "ctrl+shift+c", locales.OpenInConsole, false,
+		func(cx *core.Scope, path string) { goRun(path, openConsole) }},
+}
+
+// goRun runs start off the UI's goroutine, as ShellExecute may block.
+func goRun(path string, start func(string) error) {
+	go func() { logIfErr(path, start(path)) }()
+}
+
+// actionsFor lists the buttons for a program.
+func actionsFor(p programs.Program) []action {
+	var as []action
+	for _, a := range actions {
+		if !a.appsOnly || p.Ext != "url" {
+			as = append(as, a)
+		}
+	}
+	return as
+}
+
+// Launcher is the search box and its results, laid out and colored as
+// PowerToys Run. Up and Down move the selection, Enter starts the selected
+// program, the context buttons' keys run them, and Escape hides the
+// launcher.
 func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	win := desktop.CurrentWindow(cx)
-	fl := FluentOf(cx)
+	th := ThemeOf(cx)
 	query := core.NewSignal(cx, "")
 	selected := core.NewSignal(cx, 0)
+	hovered := core.NewSignal(cx, -1)
 	hits := core.NewSignalFunc[[]programs.Hit](cx, nil, func(a, b []programs.Hit) bool { return false })
 	input := &core.Ref{}
+	list := &core.Ref{}
+	var scrollY core.Points
 
 	cx.Effect(func() {
 		hs := programs.Search(catalog.Programs(), query.Get(), MaxResults)
@@ -42,36 +117,51 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	})
 
 	// Each time the launcher shows, start from an empty, focused box and
-	// pick up programs installed since the last scan.
+	// pick up programs installed and accent colors chosen since.
 	cx.Effect(func() {
 		if win.Visible() {
 			query.Set("")
 			input.Focus()
 			catalog.Reload()
+			shades = accent.Read()
 		}
 	})
 
-	open := func(reveal bool) {
-		hs := hits.Get()
+	// Keep the selected result in view, as the list's ScrollIntoView does.
+	cx.Effect(func() {
 		i := selected.Get()
+		top := core.Points(listTop + i*rowPitch)
+		off := scrollY
+		switch {
+		case i == 0:
+			off = 0
+		case top < off:
+			off = top
+		case top+rowPitch > off+ListMaxHeight:
+			off = top + rowPitch - ListMaxHeight
+		}
+		if off != scrollY {
+			scrollY = off
+			list.ScrollTo(core.Point{Y: off}, false)
+		}
+	})
+
+	current := func() (programs.Hit, bool) {
+		hs, i := hits.Get(), selected.Get()
 		if i < 0 || i >= len(hs) {
-			return
+			return programs.Hit{}, false
 		}
-		path := hs[i].Path
+		return hs[i], true
+	}
+	open := func() {
+		if h, ok := current(); ok {
+			win.Hide()
+			goRun(h.Path, launchProgram)
+		}
+	}
+	runAction := func(a action, h programs.Hit) {
 		win.Hide()
-		if reveal {
-			desktop.RevealFile(cx, path, func(err error) {
-				if err != nil {
-					log.Printf("reveal %s: %v", path, err)
-				}
-			})
-			return
-		}
-		go func() {
-			if err := launchProgram(path); err != nil {
-				log.Print(err)
-			}
-		}()
+		a.run(cx, h.Path)
 	}
 	move := func(by int) {
 		if n := len(hits.Get()); n > 0 {
@@ -82,45 +172,50 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	repeat := core.KeyOptions{When: core.KeyAlways, Repeat: true}
 	cx.OnKeyWith("down", repeat, func() { move(1) })
 	cx.OnKeyWith("up", repeat, func() { move(-1) })
-	cx.OnKeyWith("enter", always, func() { open(false) })
-	cx.OnKeyWith("ctrl+enter", always, func() { open(true) })
+	cx.OnKeyWith("enter", always, open)
 	cx.OnKeyWith("escape", always, win.Hide)
-
-	hasResults := func() bool { return len(hits.Get()) > 0 }
-	noResults := func() bool { return query.Get() != "" && len(hits.Get()) == 0 }
+	for _, a := range actions {
+		cx.OnKeyWith(a.key, always, func() {
+			if h, ok := current(); ok && (!a.appsOnly || h.Ext != "url") {
+				runAction(a, h)
+			}
+		})
+	}
 
 	return core.View{
 		StyleFunc: func() core.Style {
-			return core.Style{Width: core.Pct(100), Background: fl.Surface(), Color: fl.Text(), FontFamily: fontText}
+			return core.Style{Width: core.Pct(100), Background: th.Background(), Color: th.Text(), FontFamily: fontText}
 		},
 		Children: []core.Node{
-			searchBar(cx, fl, query, input),
+			searchBox(cx, th, query, input),
 			core.Show{
-				When: func() bool { return hasResults() || noResults() },
-				Then: func(cx *core.Scope) core.Node { return divider(fl) },
-			},
-			core.Show{
-				When: noResults,
-				Then: func(cx *core.Scope) core.Node {
-					return core.Text{ContentFunc: func() string { return locales.NoResults(cx) }, TestID: "no-results",
-						StyleFunc: func() core.Style {
-							return core.Style{Padding: core.Symmetric(18, 20), FontSize: 14, Color: fl.TextSecondary()}
-						}}
-				},
-			},
-			core.Show{
-				When: hasResults,
+				When: func() bool { return len(hits.Get()) > 0 },
 				Then: func(cx *core.Scope) core.Node {
 					return core.Group{
-						core.View{Style: core.Style{Padding: core.All(6), Gap: 2}, Children: []core.Node{
-							core.Each(hits.Get, func(h programs.Hit) string { return h.Path },
-								func(cx *core.Scope, hit func() programs.Hit, index func() int) core.Node {
-									return resultRow(cx, fl, icons, hit, func() bool { return selected.Get() == index() },
-										func() { selected.Set(index()); open(false) })
-								}),
+						core.View{StyleFunc: func() core.Style {
+							return core.Style{Height: core.Pt(1), Background: th.Divider()}
 						}},
-						divider(fl),
-						footer(cx, fl),
+						core.Scroll{Ref: list, NoShrink: true, TestID: "results",
+							Style:    core.Style{MaxHeight: core.Pt(ListMaxHeight)},
+							OnScroll: func(e core.ScrollEvent) { scrollY = e.Offset.Y },
+							Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Top: listTop, Right: 12, Left: 12}},
+								Children: []core.Node{
+									core.Each(hits.Get, func(h programs.Hit) string { return h.Path },
+										func(cx *core.Scope, hit func() programs.Hit, index func() int) core.Node {
+											return resultRow(cx, th, icons, hit,
+												func() bool { return selected.Get() == index() },
+												func() bool { return selected.Get() == index() || hovered.Get() == index() },
+												func(over bool) {
+													if over {
+														hovered.Set(index())
+													} else if hovered.Get() == index() {
+														hovered.Set(-1)
+													}
+												},
+												func() { selected.Set(index()); open() },
+												func(a action) { runAction(a, hit()) })
+										}),
+								}}}},
 					}
 				},
 			},
@@ -128,128 +223,161 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	}
 }
 
-// searchBar is the magnifier and the query field, in Fluent's display
-// type.
-func searchBar(cx *core.Scope, fl Fluent, query *core.Signal[string], input *core.Ref) core.Node {
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 14,
-		Height: core.Pt(60), Padding: core.Symmetric(0, 20)}, Children: []core.Node{
-		core.Icon{SVG: lucide.Search(), StyleFunc: func() core.Style {
-			return core.Style{Width: core.Pt(20), Height: core.Pt(20), Color: fl.TextSecondary()}
-		}},
-		base.Input{Ref: input, Value: query.Get, OnChange: query.Set, AutoFocus: true, TestID: "query",
-			PlaceholderFunc: func() string { return locales.SearchPlaceholder(cx) },
-			StyleFunc: func() core.Style {
-				return core.Style{FlexGrow: 1, FontFamily: fontDisplay, FontSize: 22, Color: fl.Text(),
-					PlaceholderColor: fl.TextTertiary(), CaretColor: fl.Accent(), Background: core.Transparent}
+// searchBox is the magnifier and the query field: LauncherControl inside
+// its border.
+func searchBox(cx *core.Scope, th Theme, query *core.Signal[string], input *core.Ref) core.Node {
+	return core.View{Style: core.Style{Padding: core.Edges{Top: 4 + 12, Right: 12 + 8, Bottom: 3 + 12, Left: 12 + 8}},
+		Children: []core.Node{
+			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, MinHeight: core.Pt(32)}, Children: []core.Node{
+				core.View{Style: core.Style{Width: core.Pt(38), Height: core.Pt(32), FlexShrink: core.NoShrink}, Children: []core.Node{
+					core.Text{Content: glyphSearch, StyleFunc: func() core.Style {
+						return core.Style{Position: core.Absolute, Left: core.Pt(10), Top: core.Pt(7),
+							FontFamily: fontSymbols, FontSize: 20, LineHeight: 20, Color: th.Placeholder()}
+					}},
+				}},
+				base.Input{Ref: input, Value: query.Get, OnChange: query.Set, AutoFocus: true, TestID: "query",
+					PlaceholderFunc: func() string { return locales.SearchPlaceholder(cx) },
+					StyleFunc: func() core.Style {
+						return core.Style{FlexGrow: 1, FontFamily: fontText, FontSize: 16, Color: th.Text(),
+							Padding: core.Edges{Left: 5}, PlaceholderColor: th.Placeholder(), CaretColor: th.Text(),
+							Background: core.Transparent, BorderWidth: 0}
+					}},
 			}},
-	}}
+		}}
 }
 
-func divider(fl Fluent) core.Node {
-	return core.View{StyleFunc: func() core.Style {
-		return core.Style{Height: core.Pt(1), Background: fl.Divider()}
-	}}
-}
-
-// resultRow shows one program as a Windows 11 list item: its icon, its
-// name with the characters the query matched in the accent color, and its
-// path; selected, a subtle fill and an accent pill at its leading edge.
-func resultRow(cx *core.Scope, fl Fluent, icons *Icons, hit func() programs.Hit, isSelected func() bool, onPress func()) core.Node {
+// resultRow is one program as a ListViewItem: its icon in a 48 wide
+// column, its name with the matched characters semibold over its kind,
+// and, selected or under the pointer, its context buttons; selected, a
+// fill and the accent pill at its leading edge.
+func resultRow(cx *core.Scope, th Theme, icons *Icons, hit func() programs.Hit, isSelected, active func() bool,
+	onHover func(bool), onPress func(), onAction func(action)) core.Node {
+	hover := core.NewSignal(cx, false)
+	name := core.Untracked(cx, hit).Name
 	return core.View{
-		TestID:  "result-" + core.Untracked(cx, hit).Name,
-		OnPress: func(core.PressEvent) { onPress() },
+		TestID:       "result-" + name,
+		OnPress:      func(core.PressEvent) { onPress() },
+		OnMouseEnter: func(core.MouseEvent) { hover.Set(true); onHover(true) },
+		OnMouseLeave: func(core.MouseEvent) { hover.Set(false); onHover(false) },
 		StyleFunc: func() core.Style {
-			s := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12,
-				Height: core.Pt(56), Padding: core.Symmetric(0, 12), CornerRadius: 6}
-			if isSelected() {
-				s.Background = fl.Selected()
+			s := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(rowPitch - 2),
+				Margin: core.Edges{Bottom: 2}, Padding: core.All(1 + 4), CornerRadius: 4}
+			switch {
+			case isSelected():
+				s.Background = th.Selected()
+			case hover.Get():
+				s.Background = th.Hover()
 			}
 			return s
 		},
 		Children: []core.Node{
-			// The selection indicator.
+			// ActiveRectangle.
 			core.View{StyleFunc: func() core.Style {
-				s := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(18),
-					Width: core.Pt(3), Height: core.Pt(20), CornerRadius: 1.5}
+				s := core.Style{Position: core.Absolute, Left: core.Pt(1), Top: core.Pt((rowPitch - 2 - 24) / 2),
+					Width: core.Pt(3), Height: core.Pt(24), CornerRadius: 2}
 				if isSelected() {
-					s.Background = fl.Accent()
+					s.Background = th.Pill()
 				}
 				return s
 			}},
-			programIcon(fl, icons, hit),
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Gap: 1}, Children: []core.Node{
-				core.Text{MaxLines: 1, SpansFunc: func() []core.Span { return highlight(fl, hit()) },
-					StyleFunc: func() core.Style { return core.Style{FontSize: 14, LineHeight: 20, Color: fl.Text()} }},
-				core.Text{MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, ContentFunc: func() string { return hit().Path },
-					StyleFunc: func() core.Style {
-						return core.Style{FontSize: 12, LineHeight: 16, Color: fl.TextSecondary()}
-					}},
+			core.View{Style: core.Style{Width: core.Pt(48), Height: core.Pt(44), FlexShrink: core.NoShrink}, Children: []core.Node{
+				programIcon(th, icons, hit),
 			}},
-		},
-	}
-}
-
-// programIcon is the program's own icon, or a glyph until it is read or
-// when it has none.
-func programIcon(fl Fluent, icons *Icons, hit func() programs.Hit) core.Node {
-	name := hit().Name
-	box := core.Style{Width: core.Pt(32), Height: core.Pt(32), FlexShrink: core.NoShrink,
-		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}
-	return core.View{Style: box, Children: []core.Node{
-		core.Show{
-			When: func() bool { return icons.Get(hit().Path) != nil },
-			Then: func(cx *core.Scope) core.Node {
-				return core.Image{
-					SourceFunc: func() core.ImageSource {
-						return core.ImageSource{Pixels: icons.Get(hit().Path), Size: core.Size{Width: 32, Height: 32}}
-					},
-					Style:  core.Style{Width: core.Pt(32), Height: core.Pt(32)},
-					TestID: "icon-" + name,
-				}
-			},
-			Else: func(cx *core.Scope) core.Node {
-				return core.Icon{SVGFunc: func() *core.SVG {
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), JustifyContent: core.JustifyCenter}, Children: []core.Node{
+				core.Text{MaxLines: 1, SpansFunc: func() []core.Span { return highlight(hit()) },
+					StyleFunc: func() core.Style { return core.Style{FontSize: 16, Color: th.Text()} }},
+				core.Text{MaxLines: 1, TestID: "subtitle-" + name, ContentFunc: func() string {
 					if hit().Ext == "url" {
-						return lucide.Globe()
+						return locales.InternetShortcut(cx)
 					}
-					return lucide.AppWindow()
-				}, TestID: "glyph-" + name, StyleFunc: func() core.Style {
-					return core.Style{Width: core.Pt(24), Height: core.Pt(24), Color: fl.TextSecondary()}
-				}}
-			},
+					return locales.Application(cx)
+				}, StyleFunc: func() core.Style { return core.Style{FontSize: 12, Color: th.Subtitle()} }},
+			}},
+			core.Show{When: active, Then: func(cx *core.Scope) core.Node {
+				return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexShrink: core.NoShrink},
+					Children: []core.Node{
+						core.Each(func() []action { return actionsFor(hit().Program) }, func(a action) string { return a.id },
+							func(cx *core.Scope, a func() action, _ func() int) core.Node {
+								return contextButton(cx, th, name, core.Untracked(cx, a), onAction)
+							}),
+					}}
+			}},
 		},
-	}}
-}
-
-// footer lists the keys, as keycaps.
-func footer(cx *core.Scope, fl Fluent) core.Node {
-	hint := func(key string, label func(*core.Scope) string) core.Node {
-		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-			core.View{StyleFunc: func() core.Style {
-				return core.Style{Padding: core.Symmetric(1, 6), CornerRadius: 4, Background: fl.Keycap(),
-					BorderWidth: 1, BorderColor: fl.KeycapStroke()}
-			}, Children: []core.Node{
-				core.Text{Content: key, StyleFunc: func() core.Style {
-					return core.Style{FontSize: 11, LineHeight: 16, Color: fl.TextSecondary()}
-				}},
-			}},
-			core.Text{ContentFunc: func() string { return label(cx) }, StyleFunc: func() core.Style {
-				return core.Style{FontSize: 12, LineHeight: 16, Color: fl.TextTertiary()}
-			}},
-		}}
 	}
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 18,
-		Height: core.Pt(36), Padding: core.Symmetric(0, 20)}, Children: []core.Node{
-		hint("↑↓", locales.HintSelect),
-		hint(cx.KeyLabel("enter"), locales.HintOpen),
-		hint(cx.KeyLabel("ctrl+enter"), locales.HintOpenFolder),
-		hint(cx.KeyLabel("escape"), locales.HintClose),
-	}}
 }
 
-// highlight splits the program's name into spans, the matched runes in
-// the accent color, as Flow Launcher highlights them.
-func highlight(fl Fluent, h programs.Hit) []core.Span {
+// contextButton is a SubtleButtonStyle button in a
+// CommandButtonListViewItemContainerStyle item: 42 square inside a 1
+// border, which the pointer lights up.
+func contextButton(cx *core.Scope, th Theme, name string, a action, onAction func(action)) core.Node {
+	hover := core.NewSignal(cx, false)
+	return core.View{
+		TestID:       a.id + "-" + name,
+		NoFocus:      true,
+		OnPress:      func(core.PressEvent) { onAction(a) },
+		OnMouseEnter: func(core.MouseEvent) { hover.Set(true) },
+		OnMouseLeave: func(core.MouseEvent) { hover.Set(false) },
+		Tooltip: base.Tooltip{Placement: core.PlaceBottom, Children: []core.Node{
+			core.Text{ContentFunc: func() string { return a.label(cx, cx.KeyLabel(a.key)) },
+				Style: core.Style{FontSize: 12}},
+		}},
+		StyleFunc: func() core.Style {
+			s := core.Style{Width: core.Pt(44), Height: core.Pt(44), Margin: core.Edges{Left: 1, Right: 1},
+				BorderWidth: 1, BorderColor: core.Transparent, CornerRadius: 4,
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}
+			if hover.Get() {
+				s.BorderColor, s.Background = th.ButtonBorder(), th.ButtonHover()
+			}
+			return s
+		},
+		Children: []core.Node{
+			core.Text{Content: a.glyph, StyleFunc: func() core.Style {
+				c := th.Text()
+				if hover.Get() {
+					c = th.TextSecondary()
+				}
+				return core.Style{FontFamily: fontSymbols, FontSize: 14, LineHeight: 14, Color: c}
+			}},
+		},
+	}
+}
+
+// programIcon is the program's own icon, 24 high, where Image AppIcon
+// sits; a glyph until it is read, or when it has none.
+func programIcon(th Theme, icons *Icons, hit func() programs.Hit) core.Node {
+	name := hit().Name
+	// Centered in the column widened 6 to the left, and 2 up.
+	at := core.Style{Position: core.Absolute, Left: core.Pt(9), Top: core.Pt(9), Width: core.Pt(24), Height: core.Pt(24),
+		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}
+	return core.Show{
+		When: func() bool { return icons.Get(hit().Path) != nil },
+		Then: func(cx *core.Scope) core.Node {
+			return core.Image{
+				SourceFunc: func() core.ImageSource {
+					return core.ImageSource{Pixels: icons.Get(hit().Path), Size: core.Size{Width: 24, Height: 24}}
+				},
+				Style:  at,
+				TestID: "icon-" + name,
+			}
+		},
+		Else: func(cx *core.Scope) core.Node {
+			return core.View{Style: at, Children: []core.Node{
+				core.Text{TestID: "glyph-" + name, ContentFunc: func() string {
+					if hit().Ext == "url" {
+						return glyphGlobe
+					}
+					return glyphApp
+				}, StyleFunc: func() core.Style {
+					return core.Style{FontFamily: fontSymbols, FontSize: 20, LineHeight: 20, Color: th.Placeholder()}
+				}},
+			}}
+		},
+	}
+}
+
+// highlight splits the program's name into spans, the matched runes
+// semibold, as PowerToys Run's HighlightTextConverter does.
+func highlight(h programs.Hit) []core.Span {
 	matched := make(map[int]bool, len(h.Indices))
 	for _, i := range h.Indices {
 		matched[i] = true
@@ -263,7 +391,7 @@ func highlight(fl Fluent, h programs.Hit) []core.Span {
 		}
 		s := core.Span{Content: string(run)}
 		if on {
-			s.Style = core.Style{FontWeight: core.FontWeightSemibold, Color: fl.Accent()}
+			s.Style = core.Style{FontWeight: core.FontWeightSemibold}
 		}
 		spans = append(spans, s)
 		run = run[:0]

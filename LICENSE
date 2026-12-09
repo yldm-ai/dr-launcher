@@ -22,6 +22,11 @@ SOFTWARE.
 
 Portions of this software are derived from Flow Launcher
 (https://github.com/Flow-Launcher/Flow.Launcher), Copyright (c) 2019
-Flow-Launcher and Copyright (c) 2015 Wox, under the MIT License, and the
-software links NSGo (https://github.com/nsgo-dev/nsgo), Copyright 2026 ONEO,
-under the Apache License 2.0. See THIRD_PARTY_NOTICES.md and licenses/.
+Flow-Launcher and Copyright (c) 2015 Wox, under the MIT License; its
+interface reproduces the design of PowerToys Run
+(https://github.com/microsoft/PowerToys), Copyright (c) Microsoft
+Corporation, with colors of the WPF Fluent theme
+(https://github.com/dotnet/wpf), Copyright (c) .NET Foundation and
+Contributors, both under the MIT License; and the software links NSGo
+(https://github.com/nsgo-dev/nsgo), Copyright 2026 ONEO, under the Apache
+License 2.0. See THIRD_PARTY_NOTICES.md and licenses/.

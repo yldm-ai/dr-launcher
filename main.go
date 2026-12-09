@@ -40,13 +40,29 @@ func App(app *core.Scope) {
 	catalog.Reload()
 	icons := NewIcons(app)
 
-	// A panel shows at the upper middle of the screen with the pointer,
-	// with Windows 11's rounded corners and shadow, over Acrylic.
-	launcher := desktop.OpenPanel(app, desktop.PanelOptions{Width: 680, Height: 600, FitContent: true,
-		HideOnBlur: true, Material: core.WindowMaterialAcrylic},
+	// As PowerToys Run's window: 640 wide, as high as its content, with
+	// Windows 11's rounded corners and shadow, over Mica.
+	launcher := desktop.OpenPanel(app, desktop.PanelOptions{Width: WindowWidth,
+		Height: 4 + SearchBoxHeight + 3 + 1 + ListMaxHeight, FitContent: true,
+		HideOnBlur: true, Material: core.WindowMaterialMica},
 		func(cx *core.Scope) core.Node { return Launcher(cx, catalog, icons) })
+	show := func() {
+		desktop.CursorPoint(app, func(p core.Point, ok bool) {
+			if at, ok := launcherAnchor(desktop.Monitors(app), p, ok); ok && launcher.ShowAt(at, core.PlaceBottom) == nil {
+				return
+			}
+			launcher.Show()
+		})
+	}
+	toggle := func() {
+		if launcher.Visible() {
+			launcher.Hide()
+		} else {
+			show()
+		}
+	}
 
-	hotkey := desktop.RegisterHotKey(app, Hotkey, launcher.Toggle)
+	hotkey := desktop.RegisterHotKey(app, Hotkey, toggle)
 	app.Effect(func() {
 		switch hotkey.State() {
 		case desktop.HotKeyRegistered:
@@ -61,10 +77,10 @@ func App(app *core.Scope) {
 	tray := desktop.NewTray(app, desktop.TrayOptions{
 		Icon:    trayIcon,
 		Tooltip: locales.TrayTooltip(app, app.KeyLabel(Hotkey)),
-		OnClick: launcher.Show,
+		OnClick: show,
 		Menu: func() []desktop.MenuItem {
 			items := []desktop.MenuItem{
-				{Label: locales.ShowLauncher(app), OnSelect: launcher.Show},
+				{Label: locales.ShowLauncher(app), OnSelect: show},
 				{Label: locales.ReloadPrograms(app), OnSelect: catalog.Reload},
 			}
 			if s := hotkey.State(); s == desktop.HotKeyTaken || s == desktop.HotKeyUnsupported {

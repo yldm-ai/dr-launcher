@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"testing"
@@ -21,24 +22,38 @@ var seed = []programs.Program{
 	{Name: "Visual Studio Code", Path: `C:\Start Menu\Visual Studio Code.lnk`, Ext: "lnk"},
 	{Name: "Visual Studio 2022", Path: `C:\Start Menu\Visual Studio 2022.lnk`, Ext: "lnk"},
 	{Name: "Windows Terminal", Path: `C:\Start Menu\Windows Terminal.lnk`, Ext: "lnk"},
+	{Name: "GitHub", Path: `C:\Start Menu\GitHub.url`, Ext: "url"},
+}
+
+// stubLaunches records what the launcher starts instead of starting it:
+// a launch as its path, an action as its name and path.
+func stubLaunches(t *testing.T) chan string {
+	launched := make(chan string, 4)
+	record := func(prefix string) func(string) error {
+		return func(path string) error { launched <- prefix + path; return nil }
+	}
+	saved := []any{launchProgram, launchAsAdmin, launchAsUser, openConsole, revealInFolder}
+	launchProgram, launchAsAdmin, launchAsUser, openConsole = record(""), record("admin "), record("user "), record("console ")
+	revealInFolder = func(_ *core.Scope, path string) { launched <- "folder " + path }
+	t.Cleanup(func() {
+		launchProgram, launchAsAdmin, launchAsUser = saved[0].(func(string) error), saved[1].(func(string) error), saved[2].(func(string) error)
+		openConsole, revealInFolder = saved[3].(func(string) error), saved[4].(func(*core.Scope, string))
+	})
+	return launched
 }
 
 // startLauncher shows the launcher over seed's programs and records what it
 // launches instead of starting it.
 func startLauncher(t *testing.T) (*nsgotest.App, chan string) {
 	t.Helper()
-	launched := make(chan string, 4)
-	old := launchProgram
-	launchProgram = func(path string) error { launched <- path; return nil }
-	t.Cleanup(func() { launchProgram = old })
-
+	launched := stubLaunches(t)
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		c := NewCatalog(cx)
 		c.programs.Set(seed)
 		icons := NewIcons(cx)
 		icons.load = fakeIcon
 		return Launcher(cx, c, icons)
-	}, nsgotest.Size(680, 600),
+	}, nsgotest.Size(WindowWidth, 320),
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 	return app, launched
 }
@@ -121,16 +136,120 @@ func TestArrowKeysMoveSelection(t *testing.T) {
 
 func TestNoResults(t *testing.T) {
 	app, _ := startLauncher(t)
+	app.Type("id:query", "vsc")
+	app.Settle()
+	if !app.Exists("id:results") {
+		t.Fatal("vsc shows no result list")
+	}
+	// As in PowerToys Run, a query matching nothing leaves the search box
+	// alone.
+	app.Clear("id:query")
 	app.Type("id:query", "zzzz")
 	app.Settle()
-	if !app.Exists("id:no-results") {
-		t.Fatal("no message shows for a query matching nothing")
-	}
-	if got := app.Find("id:no-results").Text; got != "No matching programs" {
-		t.Fatalf("the message reads %q", got)
+	if app.Exists("id:results") {
+		t.Fatal("the result list shows for a query matching nothing")
 	}
 }
 
+func TestSubtitles(t *testing.T) {
+	app, _ := startLauncher(t)
+	app.Type("id:query", "calc")
+	app.Settle()
+	if got := app.Find("id:subtitle-Calculator").Text; got != "Application" {
+		t.Errorf("Calculator's subtitle reads %q, want Application", got)
+	}
+	app.Clear("id:query")
+	app.Type("id:query", "git")
+	app.Settle()
+	if got := app.Find("id:subtitle-GitHub").Text; got != "Internet shortcut application" {
+		t.Errorf("GitHub's subtitle reads %q, want Internet shortcut application", got)
+	}
+}
+
+func TestContextActions(t *testing.T) {
+	app, launched := startLauncher(t)
+	app.Type("id:query", "vsc")
+	app.Settle()
+	// The selected result shows its buttons; each runs with its key or a
+	// press.
+	for _, id := range []string{"admin", "user", "folder", "console"} {
+		if !app.Exists("id:" + id + "-Visual Studio Code") {
+			t.Errorf("the selected result has no %s button", id)
+		}
+	}
+	app.Key("ctrl+shift+enter")
+	if got, want := waitLaunch(t, launched), "admin "+seed[1].Path; got != want {
+		t.Errorf("Ctrl+Shift+Enter ran %q, want %q", got, want)
+	}
+	app.Press("id:console-Visual Studio Code")
+	if got, want := waitLaunch(t, launched), "console "+seed[1].Path; got != want {
+		t.Errorf("the console button ran %q, want %q", got, want)
+	}
+}
+
+func TestInternetShortcutActions(t *testing.T) {
+	app, launched := startLauncher(t)
+	app.Type("id:query", "github")
+	app.Settle()
+	if app.Exists("id:admin-GitHub") || app.Exists("id:user-GitHub") {
+		t.Error("an Internet shortcut offers to run as another account")
+	}
+	if !app.Exists("id:folder-GitHub") {
+		t.Error("an Internet shortcut has no folder button")
+	}
+	app.Key("ctrl+shift+enter")
+	app.Key("ctrl+shift+e")
+	if got, want := waitLaunch(t, launched), "folder "+seed[4].Path; got != want {
+		t.Errorf("Ctrl+Shift+Enter then Ctrl+Shift+E ran %q, want only %q", got, want)
+	}
+}
+
+// TestListScrolls shows four results, as PowerToys Run does by default,
+// and scrolls the rest to the selection.
+func TestListScrolls(t *testing.T) {
+	stubLaunches(t)
+	var many []programs.Program
+	for i := 1; i <= 8; i++ {
+		name := fmt.Sprintf("App %d", i)
+		many = append(many, programs.Program{Name: name, Path: `C:\Start Menu\` + name + ".lnk", Ext: "lnk"})
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		c := NewCatalog(cx)
+		c.programs.Set(many)
+		icons := NewIcons(cx)
+		icons.load = fakeIcon
+		return Launcher(cx, c, icons)
+	}, nsgotest.Size(WindowWidth, 600), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.Type("id:query", "app")
+	app.Settle()
+	list := app.Find("id:results").WindowFrame()
+	if list.Size.Height != ListMaxHeight {
+		t.Fatalf("the list is %v high, want %v", list.Size.Height, ListMaxHeight)
+	}
+	inView := func(name string) bool {
+		r := app.Find("id:result-" + name).WindowFrame()
+		return r.Origin.Y >= list.Origin.Y && r.Origin.Y+r.Size.Height <= list.Origin.Y+list.Size.Height
+	}
+	if !inView("App 1") || inView("App 6") {
+		t.Fatal("the list does not start at its first result")
+	}
+	for range 5 {
+		app.Key("down")
+	}
+	app.Settle()
+	if !inView("App 6") {
+		t.Error("the sixth result, selected, is out of view")
+	}
+	app.Key("up")
+	app.Key("up")
+	app.Key("up")
+	app.Key("up")
+	app.Key("up")
+	app.Settle()
+	if !inView("App 1") {
+		t.Error("the first result, selected again, is out of view")
+	}
+}
 func TestIconsReplaceGlyphs(t *testing.T) {
 	app, _ := startLauncher(t)
 	app.Type("id:query", "visual")
@@ -155,19 +274,17 @@ func TestScreenshots(t *testing.T) {
 			name = "dark"
 		}
 		t.Run(name, func(t *testing.T) {
-			launched := make(chan string, 1)
-			old := launchProgram
-			launchProgram = func(path string) error { launched <- path; return nil }
-			t.Cleanup(func() { launchProgram = old })
+			stubLaunches(t)
+
 			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 				c := NewCatalog(cx)
 				c.programs.Set(seed)
 				icons := NewIcons(cx)
 				icons.load = fakeIcon
 				return Launcher(cx, c, icons)
-			}, nsgotest.Size(680, 420), nsgotest.Environment(core.Environment{
+			}, nsgotest.Size(WindowWidth, 4+SearchBoxHeight+3+1+ListMaxHeight), nsgotest.Environment(core.Environment{
 				OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Dark: dark}))
-			app.Type("id:query", "vi")
+			app.Type("id:query", "s")
 			app.Settle()
 			app.Key("down")
 			app.WaitFor("id:icon-Visual Studio Code", 2*time.Second)

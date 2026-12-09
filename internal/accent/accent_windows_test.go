@@ -1,0 +1,19 @@
+//go:build windows
+
+package accent
+
+import "testing"
+
+func TestFromPalette(t *testing.T) {
+	// Windows 11's default blue palette.
+	p := []byte{
+		0x99, 0xeb, 0xff, 0x00, 0x4c, 0xc2, 0xff, 0x00, 0x00, 0x91, 0xf8, 0x00, 0x00, 0x78, 0xd4, 0x00,
+		0x00, 0x67, 0xc0, 0x00, 0x00, 0x3e, 0x92, 0x00, 0x00, 0x1a, 0x68, 0x00, 0xf7, 0x63, 0x0c, 0x00,
+	}
+	if got, want := FromPalette(p), (Shades{Dark1: 0x0067c0, Light2: 0x4cc2ff}); got != want {
+		t.Errorf("FromPalette = %06x/%06x, want %06x/%06x", got.Dark1, got.Light2, want.Dark1, want.Light2)
+	}
+	if got := FromPalette(p[:8]); got != Default {
+		t.Errorf("FromPalette of a short value = %v, want Default", got)
+	}
+}

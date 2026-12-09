@@ -4,5 +4,11 @@ package programs
 
 import "errors"
 
-// Launch is only implemented on Windows, which this launcher targets.
-func Launch(path string) error { return errors.New("programs: launching is only supported on Windows") }
+var errUnsupported = errors.New("programs: launching is only supported on Windows")
+
+// Launch and the functions below are only implemented on Windows, which
+// this launcher targets.
+func Launch(path string) error                { return errUnsupported }
+func LaunchAsAdministrator(path string) error { return errUnsupported }
+func LaunchAsUser(path string) error          { return errUnsupported }
+func OpenConsole(path string) error           { return errUnsupported }
