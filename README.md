@@ -7,7 +7,7 @@
 - 按 **Alt+Space**（全局快捷键，与 Flow Launcher 默认一致）呼出/隐藏搜索框
 - 索引当前用户和所有用户的「开始」菜单（`.lnk`、`.url`、`.appref-ms`、`.exe`）
 - 模糊匹配和首字母缩写匹配，算法移植自 Flow Launcher，例如 `vsc` 匹配 Visual Studio Code，命中的字符加粗
-- 外观按 PowerToys Run 一比一复刻：640 宽的 Mica 窗口、Windows 11 圆角和阴影，出现在鼠标所在屏幕的水平中央、四分之一高度处；结果行的尺寸、字号、选中底色和强调色指示条都取自 PowerToys 源码，跟随系统切换浅色/深色和强调色
+- 外观按 PowerToys Run 一比一复刻：532 宽的 Mica 窗口（PowerToys Run 是 640，这里按使用习惯调窄，且宽度固定不随内容变化）、Windows 11 圆角和阴影，出现在鼠标所在屏幕的水平中央、四分之一高度处；结果行的尺寸、字号、选中底色和强调色指示条都取自 PowerToys 源码，跟随系统切换浅色/深色和强调色
 - 显示每个程序的真实图标（通过 Windows Shell 读取，与资源管理器一致）；默认显示 4 个结果，更多的可以滚动
 - `↑`/`↓` 选择，`Enter` 启动，`Esc` 隐藏；也可以用鼠标点击结果
 - 选中或鼠标悬停的结果右侧有和 PowerToys Run 相同的操作按钮：以管理员身份运行（`Ctrl+Shift+Enter`）、以其他用户身份运行（`Ctrl+Shift+U`）、打开所在文件夹（`Ctrl+Shift+E`）、在控制台中打开路径（`Ctrl+Shift+C`）
