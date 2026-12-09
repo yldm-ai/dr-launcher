@@ -971,7 +971,7 @@ func ProgramIndex(cx *core.Scope) string { return For(cx).ProgramIndex() }
 // ProgramIndex is the package's ProgramIndex in the language of msgs.
 func (msgs Messages) ProgramIndex() string { return msgs.text(textProgramIndex) }
 
-// ProgramIndexDetail says "{count, plural, one {# program} other {# programs}} from the Start Menu"
+// ProgramIndexDetail says "{count, plural, one {# program} other {# programs}} from the Start Menu and Microsoft Store"
 // in the language the app shows under cx.
 //
 // Under the program index row; count is how many programs were found.
@@ -997,10 +997,10 @@ func (msgs Messages) ProgramIndexDetail(count int) string {
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
 				b.WriteString(" programs")
 			}
-			b.WriteString(" from the Start Menu")
+			b.WriteString(" from the Start Menu and Microsoft Store")
 			return b.String()
 		case "zh-Hans":
-			return "已从「开始」菜单索引 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个程序"
+			return "已从「开始」菜单和应用商店索引 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个程序"
 		}
 	}
 }

@@ -42,7 +42,7 @@ maxResultsDetail: 结果列表最多列出多少个程序。
 internetShortcuts: 包含 Internet 快捷方式
 internetShortcutsDetail: 列出「开始」菜单里的 .url 文件。
 programIndex: 程序索引
-programIndexDetail: "已从「开始」菜单索引 {count} 个程序"
+programIndexDetail: "已从「开始」菜单和应用商店索引 {count} 个程序"
 rescan: 重新扫描
 versionTitle: 版本
 settingsFile: 配置文件

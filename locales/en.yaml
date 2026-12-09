@@ -71,7 +71,7 @@ internetShortcuts: Include Internet shortcuts
 internetShortcutsDetail: List the Start Menu's .url files.
 programIndex: Program index
 programIndexDetail:
-  message: "{count, plural, one {# program} other {# programs}} from the Start Menu"
+  message: "{count, plural, one {# program} other {# programs}} from the Start Menu and Microsoft Store"
   description: Under the program index row; count is how many programs were found.
 rescan: Rescan
 versionTitle: Version

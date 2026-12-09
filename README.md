@@ -5,8 +5,9 @@
 ## 功能
 
 - 按 **Alt+Space**（全局快捷键，与 Flow Launcher 默认一致）呼出/隐藏搜索框
-- 索引当前用户和所有用户的「开始」菜单（`.lnk`、`.url`、`.appref-ms`、`.exe`）
+- 索引当前用户和所有用户的「开始」菜单（`.lnk`、`.url`、`.appref-ms`、`.exe`），以及 Microsoft Store 等打包应用（如 Windows Terminal、计算器、设置），后者通过 `shell:AppsFolder` 读取和启动
 - 模糊匹配和首字母缩写匹配，算法移植自 Flow Launcher，例如 `vsc` 匹配 Visual Studio Code，命中的字符加粗
+- 内置常用别名（`internal/programs/aliases.go`），例如 `vscode` 找到 Visual Studio Code、`wt` 或 `windows terminal` 找到 Terminal、`regedit` 找到注册表编辑器、`wechat` 找到微信
 - 外观按 PowerToys Run 一比一复刻：532 宽的 Mica 窗口（PowerToys Run 是 640，这里按使用习惯调窄，且宽度固定不随内容变化）、Windows 11 圆角和阴影，出现在鼠标所在屏幕的水平中央、四分之一高度处；结果行的尺寸、字号、选中底色和强调色指示条都取自 PowerToys 源码，跟随系统切换浅色/深色和强调色
 - 显示每个程序的真实图标（通过 Windows Shell 读取，与资源管理器一致）；默认显示 4 个结果，更多的可以滚动
 - `↑`/`↓` 选择，`Enter` 启动，`Esc` 隐藏；也可以用鼠标点击结果
@@ -80,7 +81,7 @@ DR Launcher 每个用户只运行一份，再次启动只会把请求交给已�
 | `catalog.go` | 在后台扫描程序列表 |
 | `icons.go` | 程序图标缓存，在后台读取 |
 | `internal/matcher` | 移植自 Flow Launcher `StringMatcher` 的模糊匹配算法 |
-| `internal/programs` | 「开始」菜单扫描、搜索排序，以及通过 `ShellExecuteW` 启动程序（含管理员、其他用户、控制台） |
+| `internal/programs` | 「开始」菜单和打包应用扫描、别名、搜索排序，以及通过 `ShellExecuteW` 启动程序（含管理员、其他用户、控制台） |
 | `internal/shellicon` | 通过 `IShellItemImageFactory` 读取程序图标 |
 | `internal/accent` | 读取系统强调色 |
 | `internal/traypin` | 让托盘图标首次显示在任务栏上 |
@@ -92,7 +93,8 @@ DR Launcher 每个用户只运行一份，再次启动只会把请求交给已�
 ## 后续可以做的
 
 - 拼音匹配（Flow Launcher 的 `IAlphabet`），例如用 `wx` 搜「微信」
-- UWP / 商店应用、注册表 App Paths、PATH 中的程序
+- 注册表 App Paths、PATH 中的程序
+- 在配置文件里自定义别名；打包应用的右键操作（如以管理员身份运行 Terminal）
 - 启动次数记录和按使用频率排序
 - 插件机制（计算器、网页搜索、文件搜索等）
 - 在设置窗口里直接录制任意快捷键（目前提供常用组合，其它组合可以写进配置文件）

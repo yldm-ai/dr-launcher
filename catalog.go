@@ -6,8 +6,8 @@ import (
 	"dr-launcher/internal/programs"
 )
 
-// Catalog holds the programs found in the Start Menu, scanned off the UI's
-// goroutine.
+// Catalog holds the programs found in the Start Menu and the packaged
+// apps, scanned off the UI's goroutine.
 type Catalog struct {
 	app      *core.Scope
 	programs *core.Signal[[]programs.Program]
@@ -31,7 +31,7 @@ func (c *Catalog) Reload() {
 	}
 	c.scanning = true
 	go func() {
-		found := programs.Scan(programs.StartMenuDirs())
+		found := programs.All()
 		c.app.Post(func() {
 			c.scanning = false
 			c.programs.Set(found)

@@ -110,11 +110,24 @@ func goRun(path string, start func(string) error) {
 	go func() { logIfErr(path, start(path)) }()
 }
 
+// offers reports whether a program has the button a. A packaged app has
+// none: it has no file to show in a folder or a console, and whether it
+// may run elevated or as another user is up to its package.
+func offers(p programs.Program, a action) bool {
+	switch {
+	case p.IsPackaged():
+		return false
+	case p.Ext == "url":
+		return !a.appsOnly
+	}
+	return true
+}
+
 // actionsFor lists the buttons for a program.
 func actionsFor(p programs.Program) []action {
 	var as []action
 	for _, a := range actions {
-		if !a.appsOnly || p.Ext != "url" {
+		if offers(p, a) {
 			as = append(as, a)
 		}
 	}
@@ -215,7 +228,7 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons, settings func() co
 	cx.OnKeyWith("escape", always, win.Hide)
 	for _, a := range actions {
 		cx.OnKeyWith(a.key, always, func() {
-			if h, ok := current(); ok && (!a.appsOnly || h.Ext != "url") {
+			if h, ok := current(); ok && offers(h.Program, a) {
 				runAction(a, h)
 			}
 		})

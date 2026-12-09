@@ -24,6 +24,7 @@ var seed = []programs.Program{
 	{Name: "Visual Studio 2022", Path: `C:\Start Menu\Visual Studio 2022.lnk`, Ext: "lnk"},
 	{Name: "Windows Terminal", Path: `C:\Start Menu\Windows Terminal.lnk`, Ext: "lnk"},
 	{Name: "GitHub", Path: `C:\Start Menu\GitHub.url`, Ext: "url"},
+	{Name: "Sticky Notes", Path: programs.AppsFolderPrefix + "Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App", Ext: programs.ExtPackaged},
 }
 
 // stubLaunches records what the launcher starts instead of starting it:
@@ -267,6 +268,24 @@ func TestInternetShortcutActions(t *testing.T) {
 	app.Key("ctrl+shift+e")
 	if got, want := waitLaunch(t, launched), "folder "+seed[4].Path; got != want {
 		t.Errorf("Ctrl+Shift+Enter then Ctrl+Shift+E ran %q, want only %q", got, want)
+	}
+}
+
+// TestPackagedAppActions shows a packaged app without buttons, its keys
+// doing nothing, and Enter starting it by its AppsFolder path.
+func TestPackagedAppActions(t *testing.T) {
+	app, launched := startLauncher(t)
+	app.Type("id:query", "sticky")
+	app.Settle()
+	for _, id := range []string{"admin", "user", "folder", "console"} {
+		if app.Exists("id:" + id + "-Sticky Notes") {
+			t.Errorf("a packaged app has a %s button", id)
+		}
+	}
+	app.Key("ctrl+shift+e")
+	app.Key("enter")
+	if got, want := waitLaunch(t, launched), seed[5].Path; got != want {
+		t.Errorf("Ctrl+Shift+E then Enter ran %q, want only %q", got, want)
 	}
 }
 

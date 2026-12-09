@@ -45,3 +45,16 @@ func TestLoadMissing(t *testing.T) {
 		t.Error("Load of a missing file succeeded")
 	}
 }
+
+// TestLoadPackagedAppIcon reads a packaged app's icon by its AppsFolder
+// path, as the launcher does; Settings is on every Windows 10 and 11.
+func TestLoadPackagedAppIcon(t *testing.T) {
+	path := `shell:AppsFolder\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel`
+	img, err := Load(path, 64)
+	if err != nil {
+		t.Fatalf("Load(%s): %v", path, err)
+	}
+	if b := img.Bounds(); b.Dx() == 0 || b.Dy() == 0 {
+		t.Fatalf("Load(%s) is empty", path)
+	}
+}
