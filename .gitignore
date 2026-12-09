@@ -1,3 +1,4 @@
 /dist/
 /.nsgo/
 *.exe
+/out/

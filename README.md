@@ -50,6 +50,21 @@ go tool nsgo check    # 静态检查
 go tool nsgo build    # 打包到 dist/
 ```
 
+`scripts/` 里有现成的脚本：
+
+| 脚本 | 作用 |
+| --- | --- |
+| `scripts/lrun.ps1` | 一键编译并运行：检查、测试、编译本机版本，然后在当前控制台运行（日志直接输出）。加 `-SkipTests` 跳过检查和测试 |
+| `scripts/build.ps1` | 检查、测试并编译到 `dist/`；`-SkipTests` 跳过检查和测试，`-Run` 编译后在后台启动 |
+| `scripts/package.ps1` | 把上一次编译结果和许可证文件整理成便携版，放到 `out/DRLauncher` |
+
+```powershell
+.\scripts\lrun.ps1             # 一键编译运行
+.\scripts\lrun.ps1 -SkipTests  # 跳过测试，更快
+```
+
+DR Launcher 每个用户只运行一份，再次启动只会把请求交给已经在运行的那一份，然后自己退出。所以 `lrun.ps1` 和 `build.ps1 -Run` 会先结束正在运行的 DR Launcher（包括 `nsgo dev` 启动的那份），再运行新编译的版本。
+
 ## 目录结构
 
 | 路径 | 内容 |
@@ -69,6 +84,7 @@ go tool nsgo build    # 打包到 dist/
 | `internal/shellicon` | 通过 `IShellItemImageFactory` 读取程序图标 |
 | `internal/accent` | 读取系统强调色 |
 | `internal/traypin` | 让托盘图标首次显示在任务栏上 |
+| `scripts/` | 编译、一键运行、打包便携版的 PowerShell 脚本 |
 | `tools/genicon` | 生成应用图标和托盘图标（`go run ./tools/genicon`） |
 | `assets/` | 生成的图标 |
 | `locales/` | 界面文案（en、zh-Hans） |
