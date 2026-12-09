@@ -33,6 +33,14 @@ func TestSettingsSwitchesWrite(t *testing.T) {
 	if !app.Exists("id:page-general") {
 		t.Fatal("the settings do not open on General")
 	}
+	for _, id := range []string{"brand", "caption-minimize", "caption-maximize", "caption-close"} {
+		if !app.Exists("id:" + id) {
+			t.Errorf("the settings window has no %s", id)
+		}
+	}
+	if got := app.Find("id:brand").Frame.Origin.Y; got != 0 {
+		t.Errorf("the brand sits %v below the window's top, not in its header", got)
+	}
 	app.Press("id:clear-query")
 	if s.Get().General.ClearQuery {
 		t.Error("the switch left clear_query_on_show on")

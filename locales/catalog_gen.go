@@ -129,6 +129,10 @@ const (
 	textCreditWpf
 	textCreditNsgo
 	textCreditToml
+	textMinimize
+	textMaximize
+	textRestore
+	textClose
 	numTexts
 )
 
@@ -182,6 +186,10 @@ var keyOfText = [numTexts]string{
 	"creditWpf",
 	"creditNsgo",
 	"creditToml",
+	"minimize",
+	"maximize",
+	"restore",
+	"close",
 }
 
 // textsEn are the messages without arguments in en.
@@ -232,7 +240,11 @@ var textsEn = i18n.NewTexts(""+
 	"Launcher design reproduced from PowerToys Run (MIT)"+
 	"Launcher colors from the WPF Fluent theme (MIT)"+
 	"Built with NSGo (Apache License 2.0)"+
-	"Settings file read with BurntSushi/toml (MIT)",
+	"Settings file read with BurntSushi/toml (MIT)"+
+	"Minimize"+
+	"Maximize"+
+	"Restore"+
+	"Close",
 	[]uint16{
 		11,
 		15,
@@ -281,6 +293,10 @@ var textsEn = i18n.NewTexts(""+
 		47,
 		36,
 		45,
+		8,
+		8,
+		7,
+		5,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -331,7 +347,11 @@ var textsZhHans = i18n.NewTexts(""+
 	"启动器界面复刻自 PowerToys Run（MIT）"+
 	"启动器配色取自 WPF Fluent 主题（MIT）"+
 	"基于 NSGo 构建（Apache License 2.0）"+
-	"用 BurntSushi/toml 读写配置文件（MIT）",
+	"用 BurntSushi/toml 读写配置文件（MIT）"+
+	"最小化"+
+	"最大化"+
+	"向下还原"+
+	"关闭",
 	[]uint16{
 		12,
 		15,
@@ -380,6 +400,10 @@ var textsZhHans = i18n.NewTexts(""+
 		48,
 		42,
 		47,
+		9,
+		9,
+		12,
+		6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1131,3 +1155,31 @@ func (msgs Messages) OpenLink(name string) string {
 		}
 	}
 }
+
+// Minimize says "Minimize"
+// in the language the app shows under cx.
+func Minimize(cx *core.Scope) string { return For(cx).Minimize() }
+
+// Minimize is the package's Minimize in the language of msgs.
+func (msgs Messages) Minimize() string { return msgs.text(textMinimize) }
+
+// Maximize says "Maximize"
+// in the language the app shows under cx.
+func Maximize(cx *core.Scope) string { return For(cx).Maximize() }
+
+// Maximize is the package's Maximize in the language of msgs.
+func (msgs Messages) Maximize() string { return msgs.text(textMaximize) }
+
+// Restore says "Restore"
+// in the language the app shows under cx.
+func Restore(cx *core.Scope) string { return For(cx).Restore() }
+
+// Restore is the package's Restore in the language of msgs.
+func (msgs Messages) Restore() string { return msgs.text(textRestore) }
+
+// Close says "Close"
+// in the language the app shows under cx.
+func Close(cx *core.Scope) string { return For(cx).Close() }
+
+// Close is the package's Close in the language of msgs.
+func (msgs Messages) Close() string { return msgs.text(textClose) }

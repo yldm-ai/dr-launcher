@@ -93,3 +93,7 @@ creditToml: Settings file read with BurntSushi/toml (MIT)
 openLink:
   message: "Open {name}"
   description: Label of the button that opens a project's web page; name is the project.
+minimize: Minimize
+maximize: Maximize
+restore: Restore
+close: Close

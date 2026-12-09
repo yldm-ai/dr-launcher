@@ -8,6 +8,7 @@ import (
 	"log"
 	"slices"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -32,6 +33,26 @@ type SettingsDeps struct {
 	Hotkey  func() core.HotKeyState
 }
 
+// The settings window's text is 2 points larger than NSGo's ui defaults.
+// Its components read these type styles as they render, and only the
+// settings window uses them: the launcher and the tray menu draw their own.
+func init() {
+	ui.TypeCaption = core.Style{FontSize: 12 + 2, LineHeight: 16 + 3}
+	ui.TypeBody = core.Style{FontSize: 13 + 2, LineHeight: 18 + 3}
+	ui.TypeLabel = core.Style{FontSize: 13 + 2, LineHeight: 18 + 3, FontWeight: ui.Medium}
+}
+
+// The sizes of the settings' own text, 2 points over the ui components'.
+const (
+	settingsHeaderSize = 13 + 2
+	settingsNavSize    = 13 + 2
+	settingsBrandSize  = 14 + 2
+	settingsNoteSize   = 13 + 2
+)
+
+// settingsDetail is a FormRow's detail line, 11.5 in NSGo's ui.
+var settingsDetail = core.Style{FontSize: 11.5 + 2, LineHeight: 15 + 3}
+
 // SettingsView is the settings window, laid out as NSGo's gallery: a
 // sidebar of pages on the window's Mica beside the selected page's cards.
 // Every control writes the settings file at once.
@@ -48,13 +69,22 @@ func SettingsView(cx *core.Scope, s *Settings, deps SettingsDeps) core.Node {
 		{"search", lucide.Search, locales.NavSearch, searchPage},
 		{"about", lucide.Info, locales.NavAbout, aboutPage},
 	}
+	colors := ui.ColorsOf(cx)
 	var items []ui.SidebarItem
 	for _, p := range pages {
-		items = append(items, ui.SidebarItem{ID: p.id, Text: p.title(cx), Icon: p.icon, TestID: "nav-" + p.id})
+		// The item's own content, for its larger label.
+		label := ui.Text(p.title(cx), settingsNavSize, ui.Regular, colors.Text)
+		label.MaxLines, label.Style.FlexGrow, label.Style.FlexShrink = 1, 1, core.Shrink(1)
+		items = append(items, ui.SidebarItem{ID: p.id, Text: p.title(cx), Icon: p.icon, TestID: "nav-" + p.id,
+			Content: core.Group{ui.Icon(p.icon, 18, colors.Accent), label}})
 	}
-	colors := ui.ColorsOf(cx)
+	if desktop.IsAvailable(cx) {
+		// captionButtons draws them instead.
+		desktop.SetWindowControls(cx, desktop.WindowControls{Hidden: true})
+	}
 	return ui.SidebarShell{TestID: "settings", DefaultWidth: 240, MinWidth: 200, MaxWidth: 320,
-		Sidebar: []core.Node{brand(cx), ui.Sidebar{TestID: "settings-nav", Sections: []ui.SidebarSection{{Items: items}},
+		SidebarActions: []core.Node{brand(cx)},
+		Sidebar: []core.Node{ui.Sidebar{TestID: "settings-nav", Sections: []ui.SidebarSection{{Items: items}},
 			Selected: page.Get, OnSelect: page.Set}},
 		Header: []core.Node{ui.Textf(func() string {
 			for _, p := range pages {
@@ -63,7 +93,8 @@ func SettingsView(cx *core.Scope, s *Settings, deps SettingsDeps) core.Node {
 				}
 			}
 			return ""
-		}, 13, ui.Bold, colors.Text)},
+		}, settingsHeaderSize, ui.Bold, colors.Text)},
+		Actions: []core.Node{captionButtons(cx)},
 		Content: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
 			id := page.Get()
 			return core.Func(func(cx *core.Scope) core.Node {
@@ -81,14 +112,75 @@ func SettingsView(cx *core.Scope, s *Settings, deps SettingsDeps) core.Node {
 	}
 }
 
-// brand is the app's icon and name atop the sidebar.
+// brand is the app's icon and name in the sidebar's header, the window's
+// top left corner, as Windows 11's own apps put theirs in the title bar.
+// The header still drags the window through it.
 func brand(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Padding: core.Edges{Left: 16, Right: 16, Bottom: 12}},
+	return core.View{TestID: "brand", Style: core.Style{Position: core.Absolute, Left: core.Pt(14), Top: core.Pt(0), Bottom: core.Pt(0),
+		Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, PointerEvents: core.PointerEventsNone},
 		Children: []core.Node{
 			core.Image{Source: core.ImageSource{Pixels: logo(), Size: core.Size{Width: 20, Height: 20}},
 				Style: core.Style{Width: core.Pt(20), Height: core.Pt(20)}},
-			ui.Textf(func() string { return locales.AppName(cx) }, 14, ui.Bold, colors.Text),
+			ui.Textf(func() string { return locales.AppName(cx) }, settingsBrandSize, ui.Semibold, colors.Text),
+		}}
+}
+
+// The Segoe Fluent Icons glyphs of Windows 11's caption buttons: ChromeMinimize, ChromeMaximize, ChromeRestore and ChromeClose
+// (https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font).
+const (
+	glyphChromeMinimize = "\ue921"
+	glyphChromeMaximize = "\ue922"
+	glyphChromeRestore  = "\ue923"
+	glyphChromeClose    = "\ue8bb"
+)
+
+// captionButtons are the window's minimize, maximize and close buttons, as
+// Windows 11 draws them: 46 by 32 at the window's top right, their glyphs
+// 10 pt from Segoe Fluent Icons, a subtle fill under the pointer, and red
+// under it for close. NSGo's own, which it draws with lines, are hidden.
+func captionButtons(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	dark := func() bool { return cx.Env().Dark() }
+	button := func(id string, glyph func() string, label func() string, press func(), closing bool) core.Node {
+		return core.View{TestID: "caption-" + id, Role: core.RoleButton, LabelFunc: label, NoFocus: true,
+			Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff},
+			OnPress: func(core.PressEvent) { press() },
+			Tooltip: base.Tooltip{Placement: core.PlaceBottom, Children: []core.Node{
+				core.Text{ContentFunc: label, Style: core.Style{FontSize: 12}}}},
+			StyleFunc: func() core.Style {
+				fill, pressed := core.Color(0x00000010), core.Color(0x0000000a)
+				if dark() {
+					fill, pressed = 0xffffff10, 0xffffff0a
+				}
+				s := core.Style{Width: core.Pt(46), Height: core.Pt(32), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+					Color: colors.Text(), Hover: &core.Style{Background: fill}, Active: &core.Style{Background: pressed}}
+				if closing {
+					s.Hover = &core.Style{Background: 0xc42b1cff, Color: 0xffffffff}
+					s.Active = &core.Style{Background: 0xc42b1ce6, Color: 0xffffffb3}
+				}
+				return s
+			},
+			Children: []core.Node{core.Text{ContentFunc: glyph,
+				Style: core.Style{FontFamily: fontSymbols, FontSize: 10, LineHeight: 10}}},
+		}
+	}
+	fixed := func(s string) func() string { return func() string { return s } }
+	return core.View{TestID: "caption-buttons", Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Direction: core.Row, ZIndex: 3},
+		Children: []core.Node{
+			button("minimize", fixed(glyphChromeMinimize), func() string { return locales.Minimize(cx) }, func() { desktop.MinimizeWindow(cx) }, false),
+			button("maximize", func() string {
+				if desktop.Maximized(cx) {
+					return glyphChromeRestore
+				}
+				return glyphChromeMaximize
+			}, func() string {
+				if desktop.Maximized(cx) {
+					return locales.Restore(cx)
+				}
+				return locales.Maximize(cx)
+			}, func() { desktop.ToggleMaximize(cx) }, false),
+			button("close", fixed(glyphChromeClose), func() string { return locales.Close(cx) }, func() { desktop.CloseWindow(cx) }, true),
 		}}
 }
 
@@ -125,9 +217,19 @@ func problemNote(cx *core.Scope, s *Settings) core.Node {
 				} else {
 					return locales.SettingsFixed(cx, p.Text)
 				}
-			}, 13, ui.Regular, colors.Text),
+			}, settingsNoteSize, ui.Regular, colors.Text),
 		}}
 	}}
+}
+
+// sectionTitle heads a group of rows, as FormSection's Title does at 12
+// points, 2 larger, and so close above its card that it reads as the card's.
+func sectionTitle(cx *core.Scope, title string) core.Node {
+	colors := ui.ColorsOf(cx)
+	t := ui.Text(title, 12+2, ui.Medium, colors.Muted)
+	t.Role = core.RoleHeader
+	t.Style.Padding, t.Style.Margin = core.Edges{Left: 4}, core.Edges{Bottom: -16}
+	return t
 }
 
 // update returns a function that changes one setting.
@@ -160,15 +262,15 @@ func generalPage(cx *core.Scope, s *Settings, deps SettingsDeps) []core.Node {
 	}
 	return []core.Node{
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Icon: lucide.Keyboard, Title: locales.HotkeyTitle(cx), DetailFunc: func() string {
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Keyboard, Title: locales.HotkeyTitle(cx), DetailFunc: func() string {
 				return locales.HotkeyDetail(cx) + "\n" + hotkeyState()
 			}, TestID: "row-hotkey",
 				Control: ui.Select[string]{OptionsFunc: options, Value: hotkey, Label: locales.HotkeyTitle(cx), TestID: "hotkey",
 					OnChange: update(s, func(c *config.Config, k string) { c.General.Hotkey = k }), Style: core.Style{Width: core.Pt(180)}}},
-			ui.FormRow{Icon: lucide.Power, Title: locales.LaunchAtLogin(cx), Detail: locales.LaunchAtLoginDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Power, Title: locales.LaunchAtLogin(cx), Detail: locales.LaunchAtLoginDetail(cx),
 				Control: ui.Switch{Checked: func() bool { return s.Get().General.LaunchAtLogin }, Label: locales.LaunchAtLogin(cx), TestID: "launch-at-login",
 					OnChange: update(s, func(c *config.Config, on bool) { c.General.LaunchAtLogin = on })}},
-			ui.FormRow{Icon: lucide.Eraser, Title: locales.ClearQuery(cx), Detail: locales.ClearQueryDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Eraser, Title: locales.ClearQuery(cx), Detail: locales.ClearQueryDetail(cx),
 				Control: ui.Switch{Checked: func() bool { return s.Get().General.ClearQuery }, Label: locales.ClearQuery(cx), TestID: "clear-query",
 					OnChange: update(s, func(c *config.Config, on bool) { c.General.ClearQuery = on })}},
 		}},
@@ -182,10 +284,10 @@ func appearancePage(cx *core.Scope, s *Settings, _ SettingsDeps) []core.Node {
 		{Value: "none", Label: locales.BackdropNone(cx)}}
 	return []core.Node{
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Icon: lucide.SunMoon, Title: locales.ThemeTitle(cx), Detail: locales.ThemeDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.SunMoon, Title: locales.ThemeTitle(cx), Detail: locales.ThemeDetail(cx),
 				Control: ui.Select[string]{Options: themes, Value: func() string { return s.Get().Appearance.Theme }, Label: locales.ThemeTitle(cx),
 					TestID: "theme", OnChange: update(s, func(c *config.Config, v string) { c.Appearance.Theme = v }), Style: core.Style{Width: core.Pt(180)}}},
-			ui.FormRow{Icon: lucide.Layers, Title: locales.BackdropTitle(cx), Detail: locales.BackdropDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Layers, Title: locales.BackdropTitle(cx), Detail: locales.BackdropDetail(cx),
 				Control: ui.Select[string]{Options: backdrops, Value: func() string { return s.Get().Appearance.Backdrop }, Label: locales.BackdropTitle(cx),
 					TestID: "backdrop", OnChange: update(s, func(c *config.Config, v string) { c.Appearance.Backdrop = v }), Style: core.Style{Width: core.Pt(180)}}},
 		}},
@@ -200,18 +302,18 @@ func searchPage(cx *core.Scope, s *Settings, deps SettingsDeps) []core.Node {
 	}
 	return []core.Node{
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Icon: lucide.Rows3, Title: locales.VisibleResults(cx), Detail: locales.VisibleResultsDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Rows3, Title: locales.VisibleResults(cx), Detail: locales.VisibleResultsDetail(cx),
 				Control: number(func(c config.Config) int { return c.Search.VisibleResults }, func(c *config.Config, v int) { c.Search.VisibleResults = v },
 					config.MinVisibleResults, config.MaxVisibleResults, 1, "visible-results", locales.VisibleResults(cx))},
-			ui.FormRow{Icon: lucide.ListOrdered, Title: locales.MaxResults(cx), Detail: locales.MaxResultsDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.ListOrdered, Title: locales.MaxResults(cx), Detail: locales.MaxResultsDetail(cx),
 				Control: number(func(c config.Config) int { return c.Search.MaxResults }, func(c *config.Config, v int) { c.Search.MaxResults = v },
 					config.MinMaxResults, config.MaxMaxResults, 5, "max-results", locales.MaxResults(cx))},
-			ui.FormRow{Icon: lucide.Globe, Title: locales.InternetShortcuts(cx), Detail: locales.InternetShortcutsDetail(cx),
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Globe, Title: locales.InternetShortcuts(cx), Detail: locales.InternetShortcutsDetail(cx),
 				Control: ui.Switch{Checked: func() bool { return s.Get().Search.InternetShortcuts }, Label: locales.InternetShortcuts(cx), TestID: "internet-shortcuts",
 					OnChange: update(s, func(c *config.Config, on bool) { c.Search.InternetShortcuts = on })}},
 		}},
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Icon: lucide.FolderSearch, Title: locales.ProgramIndex(cx), TestID: "row-index",
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.FolderSearch, Title: locales.ProgramIndex(cx), TestID: "row-index",
 				DetailFunc: func() string { return locales.ProgramIndexDetail(cx, len(deps.Catalog.Programs())) },
 				Control:    ui.Button{Text: locales.Rescan(cx), Icon: lucide.RefreshCw, OnPress: deps.Catalog.Reload, TestID: "rescan"}},
 		}},
@@ -225,15 +327,15 @@ func aboutPage(cx *core.Scope, s *Settings, _ SettingsDeps) []core.Node {
 		version += " (dev)"
 	}
 	link := func(icon func() *core.SVG, text func(*core.Scope) string, name, url string) core.Node {
-		return ui.FormRow{Icon: icon, Title: text(cx),
+		return ui.FormRow{DetailStyle: settingsDetail, Icon: icon, Title: text(cx),
 			Control: ui.IconButton{Icon: lucide.ExternalLink, Label: locales.OpenLink(cx, name), Tooltip: func() string { return url },
 				OnPress: func() { cx.OpenURL(url, nil) }}}
 	}
 	path := s.Path()
 	return []core.Node{
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Icon: lucide.Info, Title: locales.VersionTitle(cx), Detail: locales.AppName(cx) + " " + version},
-			ui.FormRow{Icon: lucide.FileCog, Title: locales.SettingsFile(cx), Detail: path, TestID: "row-settings-file",
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.Info, Title: locales.VersionTitle(cx), Detail: locales.AppName(cx) + " " + version},
+			ui.FormRow{DetailStyle: settingsDetail, Icon: lucide.FileCog, Title: locales.SettingsFile(cx), Detail: path, TestID: "row-settings-file",
 				Control: ui.HStack{Gap: 8, Children: []core.Node{
 					ui.Button{Text: locales.OpenFile(cx), TestID: "open-settings-file", Disabled: func() bool { return path == "" },
 						OnPress: func() { goRun(path, openPath) }},
@@ -241,7 +343,7 @@ func aboutPage(cx *core.Scope, s *Settings, _ SettingsDeps) []core.Node {
 						OnPress: func() { revealInFolder(cx, path) }},
 				}}},
 		}},
-		ui.FormSection{TitleFunc: func() string { return locales.CreditsTitle(cx) }, Children: []core.Node{
+		sectionTitle(cx, locales.CreditsTitle(cx)), ui.FormSection{Children: []core.Node{
 			link(lucide.Sparkles, locales.CreditFlow, "Flow Launcher", "https://github.com/Flow-Launcher/Flow.Launcher"),
 			link(lucide.Wrench, locales.CreditPowerToys, "PowerToys", "https://github.com/microsoft/PowerToys"),
 			link(lucide.Palette, locales.CreditWpf, "WPF", "https://github.com/dotnet/wpf"),

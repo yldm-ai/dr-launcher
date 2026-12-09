@@ -268,6 +268,10 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons, settings func() co
 // searchBox is the magnifier and the query field: LauncherControl inside
 // its border.
 func searchBox(cx *core.Scope, th Theme, query *core.Signal[string], input *core.Ref) core.Node {
+	// An input method's composition is not in the field's value until it
+	// commits, so the placeholder would show under it; it goes while one
+	// composes, as it does in Windows' own fields.
+	composing := core.NewSignal(cx, false)
 	return core.View{Style: core.Style{Padding: core.Edges{Top: 4 + 12, Right: 12 + 8, Bottom: 3 + 12, Left: 12 + 8}},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, MinHeight: core.Pt(32)}, Children: []core.Node{
@@ -278,7 +282,13 @@ func searchBox(cx *core.Scope, th Theme, query *core.Signal[string], input *core
 					}},
 				}},
 				base.Input{Ref: input, Value: query.Get, OnChange: query.Set, AutoFocus: true, TestID: "query",
-					PlaceholderFunc: func() string { return locales.SearchPlaceholder(cx) },
+					OnCompositionChange: func(c core.Composition) { composing.Set(c.Composing && c.Text != "") },
+					PlaceholderFunc: func() string {
+						if composing.Get() {
+							return ""
+						}
+						return locales.SearchPlaceholder(cx)
+					},
 					StyleFunc: func() core.Style {
 						return core.Style{FlexGrow: 1, FontFamily: fontText, FontSize: 16, Color: th.Text(),
 							Padding: core.Edges{Left: 5}, PlaceholderColor: th.Placeholder(), CaretColor: th.Text(),

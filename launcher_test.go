@@ -59,6 +59,33 @@ func startLauncher(t *testing.T) (*nsgotest.App, chan string) {
 	return app, launched
 }
 
+// TestPlaceholderHidesWhileComposing has an input method compose in the
+// search box: its text is not the field's yet, and the placeholder must
+// not show beneath it.
+func TestPlaceholderHidesWhileComposing(t *testing.T) {
+	app, _ := startLauncher(t)
+	placeholder := func() string { return app.Find("id:query").Input.Placeholder }
+	if placeholder() == "" {
+		t.Fatal("the empty box shows no placeholder")
+	}
+	app.Compose("id:query", "ve")
+	app.Settle()
+	if got := placeholder(); got != "" {
+		t.Errorf("composing shows the placeholder %q", got)
+	}
+	app.Compose("id:query", "")
+	app.Settle()
+	if placeholder() == "" {
+		t.Error("the placeholder did not come back once the composition was cancelled")
+	}
+	app.Compose("id:query", "ji")
+	app.Commit("id:query", "计")
+	app.Settle()
+	if got := app.Find("id:query").Text; got != "计" {
+		t.Errorf("the box holds %q after the commit", got)
+	}
+}
+
 // TestWidthStaysFixed lays the launcher out in a surface wider than it, as
 // the panel that fits its content does: its width must not follow the
 // results, nor a row's buttons appearing under the pointer.

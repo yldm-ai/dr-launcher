@@ -57,3 +57,7 @@ creditWpf: 启动器配色取自 WPF Fluent 主题（MIT）
 creditNsgo: 基于 NSGo 构建（Apache License 2.0）
 creditToml: 用 BurntSushi/toml 读写配置文件（MIT）
 openLink: "打开 {name}"
+minimize: 最小化
+maximize: 最大化
+restore: 向下还原
+close: 关闭
