@@ -17,8 +17,11 @@ import (
 // (src/modules/launcher/PowerLauncher in https://github.com/microsoft/PowerToys:
 // MainWindow.xaml, LauncherControl.xaml, ResultList.xaml, Styles/Styles.xaml).
 const (
-	// WindowWidth is MainWindow's Width.
-	WindowWidth = 640
+	// WindowWidth is the launcher's width, fixed from the first show on so
+	// the window never resizes sideways as results come and go or the
+	// pointer reveals a row's buttons. It is 1.2 times the 444 the window
+	// used to fit to with a few results, narrower than MainWindow's 640.
+	WindowWidth = 532
 	// SearchBoxHeight is LauncherControl's: its 32 high row inside 12
 	// above and below. The search box's border adds 4 above and 3 below.
 	SearchBoxHeight = 56
@@ -219,8 +222,11 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons, settings func() co
 	}
 
 	return core.View{
+		TestID: "launcher",
 		StyleFunc: func() core.Style {
-			return core.Style{Width: core.Pct(100), Background: th.Background(), Color: th.Text(), FontFamily: fontText}
+			// A fixed width, not the content's: the panel fits its content,
+			// and a width that followed it would resize the window.
+			return core.Style{Width: core.Pt(WindowWidth), Background: th.Background(), Color: th.Text(), FontFamily: fontText}
 		},
 		Children: []core.Node{
 			searchBox(cx, th, query, input),
@@ -319,7 +325,9 @@ func resultRow(cx *core.Scope, th Theme, icons *Icons, hit func() programs.Hit, 
 			core.View{Style: core.Style{Width: core.Pt(48), Height: core.Pt(44), FlexShrink: core.NoShrink}, Children: []core.Node{
 				programIcon(th, icons, hit),
 			}},
-			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), JustifyContent: core.JustifyCenter}, Children: []core.Node{
+			// MinWidth 0 lets a long name shrink to an ellipsis beside the
+			// buttons instead of widening the row.
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), JustifyContent: core.JustifyCenter}, Children: []core.Node{
 				core.Text{MaxLines: 1, SpansFunc: func() []core.Span { return highlight(hit()) },
 					StyleFunc: func() core.Style { return core.Style{FontSize: 16, Color: th.Text()} }},
 				core.Text{MaxLines: 1, TestID: "subtitle-" + name, ContentFunc: func() string {

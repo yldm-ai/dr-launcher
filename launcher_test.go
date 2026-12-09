@@ -59,6 +59,44 @@ func startLauncher(t *testing.T) (*nsgotest.App, chan string) {
 	return app, launched
 }
 
+// TestWidthStaysFixed lays the launcher out in a surface wider than it, as
+// the panel that fits its content does: its width must not follow the
+// results, nor a row's buttons appearing under the pointer.
+func TestWidthStaysFixed(t *testing.T) {
+	long := programs.Program{Name: "Visual Studio Code - Insiders With A Very Long Name Indeed",
+		Path: `C:\Start Menu\Visual Studio Code - Insiders.lnk`, Ext: "lnk"}
+	stubLaunches(t)
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		c := NewCatalog(cx)
+		c.programs.Set(append([]programs.Program{long}, seed...))
+		return Launcher(cx, c, NewIcons(cx), config.Default)
+	}, nsgotest.Size(1200, 600), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+
+	width := func(step string) {
+		t.Helper()
+		if got := app.Find("id:launcher").Frame.Size.Width; got != WindowWidth {
+			t.Errorf("%s: the launcher is %v wide, want %v", step, got, WindowWidth)
+		}
+	}
+	width("empty")
+	app.Type("id:query", "visual")
+	app.Settle()
+	width("with results")
+	row := app.Find("id:result-" + long.Name).Frame.Size.Width
+	app.Hover("id:result-Visual Studio Code")
+	app.Settle()
+	width("hovering a result")
+	if got := app.Find("id:result-" + long.Name).Frame.Size.Width; got != row {
+		t.Errorf("a row went from %v to %v wide as another showed its buttons", row, got)
+	}
+	app.Hover("id:result-" + long.Name)
+	app.Settle()
+	width("hovering the long result")
+	if !app.Exists("id:console-" + long.Name) {
+		t.Error("the long result shows no buttons under the pointer")
+	}
+}
+
 // fakeIcon draws a colored circle for Calculator and Visual Studio Code
 // and has none for the rest.
 func fakeIcon(path string, size int) (*image.RGBA, error) {
