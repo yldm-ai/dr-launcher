@@ -135,6 +135,12 @@ const (
 	glyphChromeClose    = "\ue8bb"
 )
 
+// The caption buttons' size, Windows 11's.
+const (
+	captionButtonWidth  = 46
+	captionButtonHeight = 32
+)
+
 // captionButtons are the window's minimize, maximize and close buttons, as
 // Windows 11 draws them: 46 by 32 at the window's top right, their glyphs
 // 10 pt from Segoe Fluent Icons, a subtle fill under the pointer, and red
@@ -142,7 +148,12 @@ const (
 func captionButtons(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	dark := func() bool { return cx.Env().Dark() }
+	// The maximize button is the system's to Windows (snapMaximize), which
+	// says when the pointer is over it or presses it.
+	maxHovered, maxPressed := core.NewSignal(cx, false), core.NewSignal(cx, false)
+	snapMaximize(cx, maxHovered, maxPressed)
 	button := func(id string, glyph func() string, label func() string, press func(), closing bool) core.Node {
+		maximize := id == "maximize"
 		return core.View{TestID: "caption-" + id, Role: core.RoleButton, LabelFunc: label, NoFocus: true,
 			Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff},
 			OnPress: func(core.PressEvent) { press() },
@@ -153,11 +164,16 @@ func captionButtons(cx *core.Scope) core.Node {
 				if dark() {
 					fill, pressed = 0xffffff10, 0xffffff0a
 				}
-				s := core.Style{Width: core.Pt(46), Height: core.Pt(32), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-					Color: colors.Text(), Hover: &core.Style{Background: fill}, Active: &core.Style{Background: pressed}}
-				if closing {
+				s := core.Style{Width: core.Pt(captionButtonWidth), Height: core.Pt(captionButtonHeight), AlignItems: core.AlignCenter,
+					JustifyContent: core.JustifyCenter, Color: colors.Text(), Hover: &core.Style{Background: fill}, Active: &core.Style{Background: pressed}}
+				switch {
+				case closing:
 					s.Hover = &core.Style{Background: 0xc42b1cff, Color: 0xffffffff}
 					s.Active = &core.Style{Background: 0xc42b1ce6, Color: 0xffffffb3}
+				case maximize && maxPressed.Get():
+					s.Background = pressed
+				case maximize && maxHovered.Get():
+					s.Background = fill
 				}
 				return s
 			},

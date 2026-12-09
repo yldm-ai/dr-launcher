@@ -271,7 +271,10 @@ func searchBox(cx *core.Scope, th Theme, query *core.Signal[string], input *core
 	// An input method's composition is not in the field's value until it
 	// commits, so the placeholder would show under it; it goes while one
 	// composes, as it does in Windows' own fields.
-	composing := core.NewSignal(cx, false)
+	// NSGo reports IMM32's compositions; TSF's, as PIME's, come from the
+	// window's thread (watchComposition).
+	composing, tsfComposing := core.NewSignal(cx, false), core.NewSignal(cx, false)
+	watchComposition(cx, tsfComposing.Set)
 	return core.View{Style: core.Style{Padding: core.Edges{Top: 4 + 12, Right: 12 + 8, Bottom: 3 + 12, Left: 12 + 8}},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, MinHeight: core.Pt(32)}, Children: []core.Node{
@@ -284,7 +287,7 @@ func searchBox(cx *core.Scope, th Theme, query *core.Signal[string], input *core
 				base.Input{Ref: input, Value: query.Get, OnChange: query.Set, AutoFocus: true, TestID: "query",
 					OnCompositionChange: func(c core.Composition) { composing.Set(c.Composing && c.Text != "") },
 					PlaceholderFunc: func() string {
-						if composing.Get() {
+						if composing.Get() || tsfComposing.Get() {
 							return ""
 						}
 						return locales.SearchPlaceholder(cx)
