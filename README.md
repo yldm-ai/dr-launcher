@@ -11,8 +11,31 @@
 - 显示每个程序的真实图标（通过 Windows Shell 读取，与资源管理器一致）；默认显示 4 个结果，更多的可以滚动
 - `↑`/`↓` 选择，`Enter` 启动，`Esc` 隐藏；也可以用鼠标点击结果
 - 选中或鼠标悬停的结果右侧有和 PowerToys Run 相同的操作按钮：以管理员身份运行（`Ctrl+Shift+Enter`）、以其他用户身份运行（`Ctrl+Shift+U`）、打开所在文件夹（`Ctrl+Shift+E`）、在控制台中打开路径（`Ctrl+Shift+C`）
-- 常驻托盘：启动后托盘图标直接显示在任务栏上，不会被收进 `^` 溢出区；单击显示启动器，右键菜单可以重新加载程序列表或退出
+- 常驻托盘：启动后托盘图标直接显示在任务栏上，不会被收进 `^` 溢出区；单击显示启动器
+- 托盘右键菜单是自绘的 Mica 面板（仿 WinUI MenuFlyout），出现在图标上方：显示启动器、重新加载程序、设置、退出，支持 `↑`/`↓`/`Enter`/`Esc`
+- 设置窗口（托盘右键 › 设置…）：仿 NSGo gallery 的布局，侧边栏铺 Mica 云母材质，分「常规 / 外观 / 搜索 / 关于」四页
+- 配置保存在 TOML 文件里，设置窗口里的每次改动立即写入并生效；手动编辑文件也会在一秒内被读取
 - 界面支持英文和简体中文，跟随系统语言
+
+## 配置文件
+
+位置：`%APPDATA%\DR Launcher\config.toml`，首次启动时自动生成（带注释）。写错的值会被恢复为默认值，并在设置窗口顶部提示；文件无法解析时设置保持不变。
+
+```toml
+[general]
+hotkey = "alt+space"          # 全局快捷键：修饰键（ctrl、alt、shift、meta）加一个键
+launch_at_login = false       # 开机时启动
+clear_query_on_show = true    # 每次呼出时清空搜索框
+
+[appearance]
+theme = "system"              # "system"、"light" 或 "dark"
+backdrop = "mica"             # 启动器背景："mica"、"acrylic" 或 "none"
+
+[search]
+visible_results = 4           # 滚动前显示的结果数（1–10）
+max_results = 30              # 最多结果数（10–100）
+internet_shortcuts = true     # 是否包含「开始」菜单里的 .url
+```
 
 > 关于托盘图标：Windows 11 默认把新出现的托盘图标收进 `^` 溢出区。DR Launcher 首次启动时会把**自己的**图标设为「在任务栏显示」，也就是「设置 › 个性化 › 任务栏 › 其他系统托盘图标」里的开关。之后如果你手动把它拖回溢出区，这个选择会被保留，程序不会再改。
 
@@ -33,6 +56,10 @@ go tool nsgo build    # 打包到 dist/
 | --- | --- |
 | `main.go` | 应用入口：面板、全局快捷键、托盘 |
 | `launcher.go` | 搜索框与结果列表界面 |
+| `settings.go` | 设置的读取、保存和文件监视 |
+| `settingsview.go` | 设置窗口 |
+| `traymenu.go` | 自绘的托盘右键菜单 |
+| `internal/config` | TOML 配置文件的格式、默认值和校验 |
 | `theme.go` | PowerToys Run 使用的 WPF Fluent 颜色与字体（浅色/深色） |
 | `placement.go` | 窗口位置（PowerToys Run 的规则） |
 | `catalog.go` | 在后台扫描程序列表 |
@@ -52,14 +79,15 @@ go tool nsgo build    # 打包到 dist/
 - UWP / 商店应用、注册表 App Paths、PATH 中的程序
 - 启动次数记录和按使用频率排序
 - 插件机制（计算器、网页搜索、文件搜索等）
-- 设置窗口（自定义快捷键、开机自启）
+- 在设置窗口里直接录制任意快捷键（目前提供常用组合，其它组合可以写进配置文件）
 
 ## 开源协议与致谢
 
 本项目以 [MIT License](LICENSE) 发布。
 
 - **Flow Launcher**（MIT License，Copyright (c) 2019 Flow-Launcher，Copyright (c) 2015 Wox）：`internal/matcher` 中的匹配算法和测试用例移植自 Flow Launcher；程序索引和交互方式也参考了它。
-- **NSGo**（Apache License 2.0，Copyright 2026 ONEO）：作为 UI 引擎依赖使用，未做修改。
+- **NSGo**（Apache License 2.0，Copyright 2026 ONEO）：作为 UI 引擎依赖使用，未做修改。设置窗口的布局参考了它的 `examples/gallery` 示例，用 NSGo 自带的 `ui` 组件搭建，没有复制示例代码。
+- **BurntSushi/toml**（MIT License，Copyright (c) 2013 TOML authors）：读取 TOML 配置文件，作为依赖使用，未做修改。
 - **PowerToys**（MIT License，Copyright (c) Microsoft Corporation）：界面复刻 PowerToys Run 的设计，尺寸、位置规则、结果副标题和操作按钮取自其源码，用 Go 重新实现，没有复制代码、图片或字体。
 - **WPF Fluent 主题**（MIT License，Copyright (c) .NET Foundation and Contributors）：PowerToys Run 用它绘制界面，`theme.go` 使用它的浅色/深色颜色值。
 

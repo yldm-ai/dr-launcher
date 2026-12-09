@@ -72,6 +72,9 @@ func (t Theme) ButtonBorder() core.Color { return t.pick(0xbe000000, 0x87ffffff)
 // under the pointer.
 func (t Theme) TextSecondary() core.Color { return t.pick(0x9e000000, 0xc5ffffff) }
 
+// Disabled is TextFillColorDisabled, a menu item that cannot be chosen.
+func (t Theme) Disabled() core.Color { return t.pick(0x5c000000, 0x5dffffff) }
+
 // Pill is ListViewItemPillFillBrush, the selected result's indicator: the
 // accent's Dark1 shade in light mode, its Light2 in dark.
 func (t Theme) Pill() core.Color {

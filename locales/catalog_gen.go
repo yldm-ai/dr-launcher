@@ -5,6 +5,7 @@ package locales
 import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
+	"strings"
 )
 
 // Source is the language the messages are written in.
@@ -49,6 +50,12 @@ var Parameters = map[string][]string{
 	"OpenInConsole":        {"shortcut"},
 	"TrayTooltip":          {"hotkey"},
 	"HotkeyUnavailable":    {"hotkey"},
+	"HotkeyRegistered":     {"hotkey"},
+	"HotkeyPending":        {"hotkey"},
+	"ProgramIndexDetail":   {"count"},
+	"SettingsFixed":        {"problem"},
+	"SettingsUnreadable":   {"problem"},
+	"OpenLink":             {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -63,6 +70,12 @@ type Translation struct {
 	OpenInConsole        func(shortcut string) string
 	TrayTooltip          func(hotkey string) string
 	HotkeyUnavailable    func(hotkey string) string
+	HotkeyRegistered     func(hotkey string) string
+	HotkeyPending        func(hotkey string) string
+	ProgramIndexDetail   func(count int) string
+	SettingsFixed        func(problem string) string
+	SettingsUnreadable   func(problem string) string
+	OpenLink             func(name string) string
 }
 
 var supplied = map[string]Translation{}
@@ -75,7 +88,47 @@ const (
 	textInternetShortcut
 	textShowLauncher
 	textReloadPrograms
+	textOpenSettings
 	textQuit
+	textSettingsTitle
+	textNavGeneral
+	textNavAppearance
+	textNavSearch
+	textNavAbout
+	textHotkeyTitle
+	textHotkeyDetail
+	textLaunchAtLogin
+	textLaunchAtLoginDetail
+	textClearQuery
+	textClearQueryDetail
+	textThemeTitle
+	textThemeDetail
+	textThemeSystem
+	textThemeLight
+	textThemeDark
+	textBackdropTitle
+	textBackdropDetail
+	textBackdropMica
+	textBackdropAcrylic
+	textBackdropNone
+	textVisibleResults
+	textVisibleResultsDetail
+	textMaxResults
+	textMaxResultsDetail
+	textInternetShortcuts
+	textInternetShortcutsDetail
+	textProgramIndex
+	textRescan
+	textVersionTitle
+	textSettingsFile
+	textOpenFile
+	textShowInFolder
+	textCreditsTitle
+	textCreditFlow
+	textCreditPowerToys
+	textCreditWpf
+	textCreditNsgo
+	textCreditToml
 	numTexts
 )
 
@@ -88,7 +141,47 @@ var keyOfText = [numTexts]string{
 	"internetShortcut",
 	"showLauncher",
 	"reloadPrograms",
+	"openSettings",
 	"quit",
+	"settingsTitle",
+	"navGeneral",
+	"navAppearance",
+	"navSearch",
+	"navAbout",
+	"hotkeyTitle",
+	"hotkeyDetail",
+	"launchAtLogin",
+	"launchAtLoginDetail",
+	"clearQuery",
+	"clearQueryDetail",
+	"themeTitle",
+	"themeDetail",
+	"themeSystem",
+	"themeLight",
+	"themeDark",
+	"backdropTitle",
+	"backdropDetail",
+	"backdropMica",
+	"backdropAcrylic",
+	"backdropNone",
+	"visibleResults",
+	"visibleResultsDetail",
+	"maxResults",
+	"maxResultsDetail",
+	"internetShortcuts",
+	"internetShortcutsDetail",
+	"programIndex",
+	"rescan",
+	"versionTitle",
+	"settingsFile",
+	"openFile",
+	"showInFolder",
+	"creditsTitle",
+	"creditFlow",
+	"creditPowerToys",
+	"creditWpf",
+	"creditNsgo",
+	"creditToml",
 }
 
 // textsEn are the messages without arguments in en.
@@ -99,7 +192,47 @@ var textsEn = i18n.NewTexts(""+
 	"Internet shortcut application"+
 	"Show launcher"+
 	"Reload programs"+
-	"Quit",
+	"Settings…"+
+	"Quit"+
+	"DR Launcher settings"+
+	"General"+
+	"Appearance"+
+	"Search"+
+	"About"+
+	"Activation shortcut"+
+	"Shows and hides the launcher from any app."+
+	"Launch at login"+
+	"Start DR Launcher when you sign in to Windows."+
+	"Clear the previous query on open"+
+	"Start from an empty search box each time the launcher shows."+
+	"Theme"+
+	"Light or dark, or as Windows is set."+
+	"Use system setting"+
+	"Light"+
+	"Dark"+
+	"Launcher backdrop"+
+	"The material behind the launcher."+
+	"Mica"+
+	"Acrylic"+
+	"None"+
+	"Results shown before scrolling"+
+	"PowerToys Run shows 4."+
+	"Maximum results"+
+	"How many programs the list holds."+
+	"Include Internet shortcuts"+
+	"List the Start Menu's .url files."+
+	"Program index"+
+	"Rescan"+
+	"Version"+
+	"Settings file"+
+	"Open"+
+	"Show in folder"+
+	"Open-source credits"+
+	"Fuzzy matching ported from Flow Launcher (MIT)"+
+	"Launcher design reproduced from PowerToys Run (MIT)"+
+	"Launcher colors from the WPF Fluent theme (MIT)"+
+	"Built with NSGo (Apache License 2.0)"+
+	"Settings file read with BurntSushi/toml (MIT)",
 	[]uint16{
 		11,
 		15,
@@ -107,7 +240,47 @@ var textsEn = i18n.NewTexts(""+
 		29,
 		13,
 		15,
+		11,
 		4,
+		20,
+		7,
+		10,
+		6,
+		5,
+		19,
+		42,
+		15,
+		46,
+		32,
+		60,
+		5,
+		36,
+		18,
+		5,
+		4,
+		17,
+		33,
+		4,
+		7,
+		4,
+		30,
+		22,
+		15,
+		33,
+		26,
+		33,
+		13,
+		6,
+		7,
+		13,
+		4,
+		14,
+		19,
+		46,
+		51,
+		47,
+		36,
+		45,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -118,7 +291,47 @@ var textsZhHans = i18n.NewTexts(""+
 	"Internet 快捷方式应用程序"+
 	"显示启动器"+
 	"重新加载程序"+
-	"退出",
+	"设置…"+
+	"退出"+
+	"DR 启动器设置"+
+	"常规"+
+	"外观"+
+	"搜索"+
+	"关于"+
+	"激活快捷键"+
+	"在任意应用中呼出或隐藏启动器。"+
+	"开机时启动"+
+	"登录 Windows 时自动启动 DR 启动器。"+
+	"呼出时清空上次的搜索"+
+	"每次呼出启动器时，搜索框从空白开始。"+
+	"主题"+
+	"浅色、深色，或跟随 Windows 设置。"+
+	"跟随系统"+
+	"浅色"+
+	"深色"+
+	"启动器背景材质"+
+	"启动器背后的材质。"+
+	"云母"+
+	"亚克力"+
+	"无"+
+	"滚动前显示的结果数"+
+	"PowerToys Run 默认显示 4 个。"+
+	"最多结果数"+
+	"结果列表最多列出多少个程序。"+
+	"包含 Internet 快捷方式"+
+	"列出「开始」菜单里的 .url 文件。"+
+	"程序索引"+
+	"重新扫描"+
+	"版本"+
+	"配置文件"+
+	"打开"+
+	"在文件夹中显示"+
+	"开源致谢"+
+	"模糊匹配算法移植自 Flow Launcher（MIT）"+
+	"启动器界面复刻自 PowerToys Run（MIT）"+
+	"启动器配色取自 WPF Fluent 主题（MIT）"+
+	"基于 NSGo 构建（Apache License 2.0）"+
+	"用 BurntSushi/toml 读写配置文件（MIT）",
 	[]uint16{
 		12,
 		15,
@@ -126,7 +339,47 @@ var textsZhHans = i18n.NewTexts(""+
 		33,
 		15,
 		18,
+		9,
 		6,
+		18,
+		6,
+		6,
+		6,
+		6,
+		15,
+		45,
+		15,
+		46,
+		30,
+		54,
+		6,
+		45,
+		12,
+		6,
+		6,
+		21,
+		27,
+		6,
+		9,
+		3,
+		27,
+		35,
+		15,
+		42,
+		28,
+		45,
+		12,
+		12,
+		6,
+		12,
+		6,
+		21,
+		12,
+		50,
+		47,
+		48,
+		42,
+		47,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -200,6 +453,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.HotkeyUnavailable != nil {
 		s.HotkeyUnavailable = t.HotkeyUnavailable
+	}
+	if t.HotkeyRegistered != nil {
+		s.HotkeyRegistered = t.HotkeyRegistered
+	}
+	if t.HotkeyPending != nil {
+		s.HotkeyPending = t.HotkeyPending
+	}
+	if t.ProgramIndexDetail != nil {
+		s.ProgramIndexDetail = t.ProgramIndexDetail
+	}
+	if t.SettingsFixed != nil {
+		s.SettingsFixed = t.SettingsFixed
+	}
+	if t.SettingsUnreadable != nil {
+		s.SettingsUnreadable = t.SettingsUnreadable
+	}
+	if t.OpenLink != nil {
+		s.OpenLink = t.OpenLink
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -388,6 +659,15 @@ func ReloadPrograms(cx *core.Scope) string { return For(cx).ReloadPrograms() }
 // ReloadPrograms is the package's ReloadPrograms in the language of msgs.
 func (msgs Messages) ReloadPrograms() string { return msgs.text(textReloadPrograms) }
 
+// OpenSettings says "Settings…"
+// in the language the app shows under cx.
+//
+// The tray menu's item that opens the settings window.
+func OpenSettings(cx *core.Scope) string { return For(cx).OpenSettings() }
+
+// OpenSettings is the package's OpenSettings in the language of msgs.
+func (msgs Messages) OpenSettings() string { return msgs.text(textOpenSettings) }
+
 // HotkeyUnavailable says "{hotkey} is used by another app"
 // in the language the app shows under cx.
 //
@@ -420,3 +700,434 @@ func Quit(cx *core.Scope) string { return For(cx).Quit() }
 
 // Quit is the package's Quit in the language of msgs.
 func (msgs Messages) Quit() string { return msgs.text(textQuit) }
+
+// SettingsTitle says "DR Launcher settings"
+// in the language the app shows under cx.
+//
+// The settings window's title.
+func SettingsTitle(cx *core.Scope) string { return For(cx).SettingsTitle() }
+
+// SettingsTitle is the package's SettingsTitle in the language of msgs.
+func (msgs Messages) SettingsTitle() string { return msgs.text(textSettingsTitle) }
+
+// NavGeneral says "General"
+// in the language the app shows under cx.
+func NavGeneral(cx *core.Scope) string { return For(cx).NavGeneral() }
+
+// NavGeneral is the package's NavGeneral in the language of msgs.
+func (msgs Messages) NavGeneral() string { return msgs.text(textNavGeneral) }
+
+// NavAppearance says "Appearance"
+// in the language the app shows under cx.
+func NavAppearance(cx *core.Scope) string { return For(cx).NavAppearance() }
+
+// NavAppearance is the package's NavAppearance in the language of msgs.
+func (msgs Messages) NavAppearance() string { return msgs.text(textNavAppearance) }
+
+// NavSearch says "Search"
+// in the language the app shows under cx.
+func NavSearch(cx *core.Scope) string { return For(cx).NavSearch() }
+
+// NavSearch is the package's NavSearch in the language of msgs.
+func (msgs Messages) NavSearch() string { return msgs.text(textNavSearch) }
+
+// NavAbout says "About"
+// in the language the app shows under cx.
+func NavAbout(cx *core.Scope) string { return For(cx).NavAbout() }
+
+// NavAbout is the package's NavAbout in the language of msgs.
+func (msgs Messages) NavAbout() string { return msgs.text(textNavAbout) }
+
+// HotkeyTitle says "Activation shortcut"
+// in the language the app shows under cx.
+//
+// Settings row of the global shortcut that shows the launcher.
+func HotkeyTitle(cx *core.Scope) string { return For(cx).HotkeyTitle() }
+
+// HotkeyTitle is the package's HotkeyTitle in the language of msgs.
+func (msgs Messages) HotkeyTitle() string { return msgs.text(textHotkeyTitle) }
+
+// HotkeyDetail says "Shows and hides the launcher from any app."
+// in the language the app shows under cx.
+func HotkeyDetail(cx *core.Scope) string { return For(cx).HotkeyDetail() }
+
+// HotkeyDetail is the package's HotkeyDetail in the language of msgs.
+func (msgs Messages) HotkeyDetail() string { return msgs.text(textHotkeyDetail) }
+
+// HotkeyRegistered says "{hotkey} is ready"
+// in the language the app shows under cx.
+//
+// Under the shortcut row once Windows registered it.
+func HotkeyRegistered(cx *core.Scope, hotkey string) string { return For(cx).HotkeyRegistered(hotkey) }
+
+// HotkeyRegistered is the package's HotkeyRegistered in the language of msgs.
+func (msgs Messages) HotkeyRegistered(hotkey string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HotkeyRegistered(hotkey))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].HotkeyRegistered; f != nil {
+			return f(hotkey)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(hotkey) + " is ready"
+		case "zh-Hans":
+			return hotkey + " 已生效"
+		}
+	}
+}
+
+// HotkeyPending says "Registering {hotkey}…"
+// in the language the app shows under cx.
+func HotkeyPending(cx *core.Scope, hotkey string) string { return For(cx).HotkeyPending(hotkey) }
+
+// HotkeyPending is the package's HotkeyPending in the language of msgs.
+func (msgs Messages) HotkeyPending(hotkey string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HotkeyPending(hotkey))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].HotkeyPending; f != nil {
+			return f(hotkey)
+		}
+		switch lang {
+		case "", "en":
+			return "Registering " + msgs.arg(hotkey) + "…"
+		case "zh-Hans":
+			return "正在注册 " + hotkey + "…"
+		}
+	}
+}
+
+// LaunchAtLogin says "Launch at login"
+// in the language the app shows under cx.
+func LaunchAtLogin(cx *core.Scope) string { return For(cx).LaunchAtLogin() }
+
+// LaunchAtLogin is the package's LaunchAtLogin in the language of msgs.
+func (msgs Messages) LaunchAtLogin() string { return msgs.text(textLaunchAtLogin) }
+
+// LaunchAtLoginDetail says "Start DR Launcher when you sign in to Windows."
+// in the language the app shows under cx.
+func LaunchAtLoginDetail(cx *core.Scope) string { return For(cx).LaunchAtLoginDetail() }
+
+// LaunchAtLoginDetail is the package's LaunchAtLoginDetail in the language of msgs.
+func (msgs Messages) LaunchAtLoginDetail() string { return msgs.text(textLaunchAtLoginDetail) }
+
+// ClearQuery says "Clear the previous query on open"
+// in the language the app shows under cx.
+func ClearQuery(cx *core.Scope) string { return For(cx).ClearQuery() }
+
+// ClearQuery is the package's ClearQuery in the language of msgs.
+func (msgs Messages) ClearQuery() string { return msgs.text(textClearQuery) }
+
+// ClearQueryDetail says "Start from an empty search box each time the launcher shows."
+// in the language the app shows under cx.
+func ClearQueryDetail(cx *core.Scope) string { return For(cx).ClearQueryDetail() }
+
+// ClearQueryDetail is the package's ClearQueryDetail in the language of msgs.
+func (msgs Messages) ClearQueryDetail() string { return msgs.text(textClearQueryDetail) }
+
+// ThemeTitle says "Theme"
+// in the language the app shows under cx.
+func ThemeTitle(cx *core.Scope) string { return For(cx).ThemeTitle() }
+
+// ThemeTitle is the package's ThemeTitle in the language of msgs.
+func (msgs Messages) ThemeTitle() string { return msgs.text(textThemeTitle) }
+
+// ThemeDetail says "Light or dark, or as Windows is set."
+// in the language the app shows under cx.
+func ThemeDetail(cx *core.Scope) string { return For(cx).ThemeDetail() }
+
+// ThemeDetail is the package's ThemeDetail in the language of msgs.
+func (msgs Messages) ThemeDetail() string { return msgs.text(textThemeDetail) }
+
+// ThemeSystem says "Use system setting"
+// in the language the app shows under cx.
+func ThemeSystem(cx *core.Scope) string { return For(cx).ThemeSystem() }
+
+// ThemeSystem is the package's ThemeSystem in the language of msgs.
+func (msgs Messages) ThemeSystem() string { return msgs.text(textThemeSystem) }
+
+// ThemeLight says "Light"
+// in the language the app shows under cx.
+func ThemeLight(cx *core.Scope) string { return For(cx).ThemeLight() }
+
+// ThemeLight is the package's ThemeLight in the language of msgs.
+func (msgs Messages) ThemeLight() string { return msgs.text(textThemeLight) }
+
+// ThemeDark says "Dark"
+// in the language the app shows under cx.
+func ThemeDark(cx *core.Scope) string { return For(cx).ThemeDark() }
+
+// ThemeDark is the package's ThemeDark in the language of msgs.
+func (msgs Messages) ThemeDark() string { return msgs.text(textThemeDark) }
+
+// BackdropTitle says "Launcher backdrop"
+// in the language the app shows under cx.
+func BackdropTitle(cx *core.Scope) string { return For(cx).BackdropTitle() }
+
+// BackdropTitle is the package's BackdropTitle in the language of msgs.
+func (msgs Messages) BackdropTitle() string { return msgs.text(textBackdropTitle) }
+
+// BackdropDetail says "The material behind the launcher."
+// in the language the app shows under cx.
+func BackdropDetail(cx *core.Scope) string { return For(cx).BackdropDetail() }
+
+// BackdropDetail is the package's BackdropDetail in the language of msgs.
+func (msgs Messages) BackdropDetail() string { return msgs.text(textBackdropDetail) }
+
+// BackdropMica says "Mica"
+// in the language the app shows under cx.
+func BackdropMica(cx *core.Scope) string { return For(cx).BackdropMica() }
+
+// BackdropMica is the package's BackdropMica in the language of msgs.
+func (msgs Messages) BackdropMica() string { return msgs.text(textBackdropMica) }
+
+// BackdropAcrylic says "Acrylic"
+// in the language the app shows under cx.
+func BackdropAcrylic(cx *core.Scope) string { return For(cx).BackdropAcrylic() }
+
+// BackdropAcrylic is the package's BackdropAcrylic in the language of msgs.
+func (msgs Messages) BackdropAcrylic() string { return msgs.text(textBackdropAcrylic) }
+
+// BackdropNone says "None"
+// in the language the app shows under cx.
+func BackdropNone(cx *core.Scope) string { return For(cx).BackdropNone() }
+
+// BackdropNone is the package's BackdropNone in the language of msgs.
+func (msgs Messages) BackdropNone() string { return msgs.text(textBackdropNone) }
+
+// VisibleResults says "Results shown before scrolling"
+// in the language the app shows under cx.
+func VisibleResults(cx *core.Scope) string { return For(cx).VisibleResults() }
+
+// VisibleResults is the package's VisibleResults in the language of msgs.
+func (msgs Messages) VisibleResults() string { return msgs.text(textVisibleResults) }
+
+// VisibleResultsDetail says "PowerToys Run shows 4."
+// in the language the app shows under cx.
+func VisibleResultsDetail(cx *core.Scope) string { return For(cx).VisibleResultsDetail() }
+
+// VisibleResultsDetail is the package's VisibleResultsDetail in the language of msgs.
+func (msgs Messages) VisibleResultsDetail() string { return msgs.text(textVisibleResultsDetail) }
+
+// MaxResults says "Maximum results"
+// in the language the app shows under cx.
+func MaxResults(cx *core.Scope) string { return For(cx).MaxResults() }
+
+// MaxResults is the package's MaxResults in the language of msgs.
+func (msgs Messages) MaxResults() string { return msgs.text(textMaxResults) }
+
+// MaxResultsDetail says "How many programs the list holds."
+// in the language the app shows under cx.
+func MaxResultsDetail(cx *core.Scope) string { return For(cx).MaxResultsDetail() }
+
+// MaxResultsDetail is the package's MaxResultsDetail in the language of msgs.
+func (msgs Messages) MaxResultsDetail() string { return msgs.text(textMaxResultsDetail) }
+
+// InternetShortcuts says "Include Internet shortcuts"
+// in the language the app shows under cx.
+func InternetShortcuts(cx *core.Scope) string { return For(cx).InternetShortcuts() }
+
+// InternetShortcuts is the package's InternetShortcuts in the language of msgs.
+func (msgs Messages) InternetShortcuts() string { return msgs.text(textInternetShortcuts) }
+
+// InternetShortcutsDetail says "List the Start Menu's .url files."
+// in the language the app shows under cx.
+func InternetShortcutsDetail(cx *core.Scope) string { return For(cx).InternetShortcutsDetail() }
+
+// InternetShortcutsDetail is the package's InternetShortcutsDetail in the language of msgs.
+func (msgs Messages) InternetShortcutsDetail() string { return msgs.text(textInternetShortcutsDetail) }
+
+// ProgramIndex says "Program index"
+// in the language the app shows under cx.
+func ProgramIndex(cx *core.Scope) string { return For(cx).ProgramIndex() }
+
+// ProgramIndex is the package's ProgramIndex in the language of msgs.
+func (msgs Messages) ProgramIndex() string { return msgs.text(textProgramIndex) }
+
+// ProgramIndexDetail says "{count, plural, one {# program} other {# programs}} from the Start Menu"
+// in the language the app shows under cx.
+//
+// Under the program index row; count is how many programs were found.
+func ProgramIndexDetail(cx *core.Scope, count int) string { return For(cx).ProgramIndexDetail(count) }
+
+// ProgramIndexDetail is the package's ProgramIndexDetail in the language of msgs.
+func (msgs Messages) ProgramIndexDetail(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProgramIndexDetail(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ProgramIndexDetail; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" program")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" programs")
+			}
+			b.WriteString(" from the Start Menu")
+			return b.String()
+		case "zh-Hans":
+			return "已从「开始」菜单索引 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个程序"
+		}
+	}
+}
+
+// Rescan says "Rescan"
+// in the language the app shows under cx.
+func Rescan(cx *core.Scope) string { return For(cx).Rescan() }
+
+// Rescan is the package's Rescan in the language of msgs.
+func (msgs Messages) Rescan() string { return msgs.text(textRescan) }
+
+// VersionTitle says "Version"
+// in the language the app shows under cx.
+func VersionTitle(cx *core.Scope) string { return For(cx).VersionTitle() }
+
+// VersionTitle is the package's VersionTitle in the language of msgs.
+func (msgs Messages) VersionTitle() string { return msgs.text(textVersionTitle) }
+
+// SettingsFile says "Settings file"
+// in the language the app shows under cx.
+func SettingsFile(cx *core.Scope) string { return For(cx).SettingsFile() }
+
+// SettingsFile is the package's SettingsFile in the language of msgs.
+func (msgs Messages) SettingsFile() string { return msgs.text(textSettingsFile) }
+
+// OpenFile says "Open"
+// in the language the app shows under cx.
+func OpenFile(cx *core.Scope) string { return For(cx).OpenFile() }
+
+// OpenFile is the package's OpenFile in the language of msgs.
+func (msgs Messages) OpenFile() string { return msgs.text(textOpenFile) }
+
+// ShowInFolder says "Show in folder"
+// in the language the app shows under cx.
+func ShowInFolder(cx *core.Scope) string { return For(cx).ShowInFolder() }
+
+// ShowInFolder is the package's ShowInFolder in the language of msgs.
+func (msgs Messages) ShowInFolder() string { return msgs.text(textShowInFolder) }
+
+// SettingsFixed says "Some values in the settings file were invalid and were reset: {problem}"
+// in the language the app shows under cx.
+//
+// A note atop the settings; problem lists the keys and the values that were wrong.
+func SettingsFixed(cx *core.Scope, problem string) string { return For(cx).SettingsFixed(problem) }
+
+// SettingsFixed is the package's SettingsFixed in the language of msgs.
+func (msgs Messages) SettingsFixed(problem string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SettingsFixed(problem))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].SettingsFixed; f != nil {
+			return f(problem)
+		}
+		switch lang {
+		case "", "en":
+			return "Some values in the settings file were invalid and were reset: " + msgs.arg(problem)
+		case "zh-Hans":
+			return "配置文件中有无效的值，已恢复为默认值：" + problem
+		}
+	}
+}
+
+// SettingsUnreadable says "The settings file could not be read, so the settings were left as they were: {problem}"
+// in the language the app shows under cx.
+//
+// A note atop the settings; problem is the TOML error.
+func SettingsUnreadable(cx *core.Scope, problem string) string {
+	return For(cx).SettingsUnreadable(problem)
+}
+
+// SettingsUnreadable is the package's SettingsUnreadable in the language of msgs.
+func (msgs Messages) SettingsUnreadable(problem string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SettingsUnreadable(problem))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].SettingsUnreadable; f != nil {
+			return f(problem)
+		}
+		switch lang {
+		case "", "en":
+			return "The settings file could not be read, so the settings were left as they were: " + msgs.arg(problem)
+		case "zh-Hans":
+			return "无法读取配置文件，设置保持不变：" + problem
+		}
+	}
+}
+
+// CreditsTitle says "Open-source credits"
+// in the language the app shows under cx.
+func CreditsTitle(cx *core.Scope) string { return For(cx).CreditsTitle() }
+
+// CreditsTitle is the package's CreditsTitle in the language of msgs.
+func (msgs Messages) CreditsTitle() string { return msgs.text(textCreditsTitle) }
+
+// CreditFlow says "Fuzzy matching ported from Flow Launcher (MIT)"
+// in the language the app shows under cx.
+func CreditFlow(cx *core.Scope) string { return For(cx).CreditFlow() }
+
+// CreditFlow is the package's CreditFlow in the language of msgs.
+func (msgs Messages) CreditFlow() string { return msgs.text(textCreditFlow) }
+
+// CreditPowerToys says "Launcher design reproduced from PowerToys Run (MIT)"
+// in the language the app shows under cx.
+func CreditPowerToys(cx *core.Scope) string { return For(cx).CreditPowerToys() }
+
+// CreditPowerToys is the package's CreditPowerToys in the language of msgs.
+func (msgs Messages) CreditPowerToys() string { return msgs.text(textCreditPowerToys) }
+
+// CreditWpf says "Launcher colors from the WPF Fluent theme (MIT)"
+// in the language the app shows under cx.
+func CreditWpf(cx *core.Scope) string { return For(cx).CreditWpf() }
+
+// CreditWpf is the package's CreditWpf in the language of msgs.
+func (msgs Messages) CreditWpf() string { return msgs.text(textCreditWpf) }
+
+// CreditNsgo says "Built with NSGo (Apache License 2.0)"
+// in the language the app shows under cx.
+func CreditNsgo(cx *core.Scope) string { return For(cx).CreditNsgo() }
+
+// CreditNsgo is the package's CreditNsgo in the language of msgs.
+func (msgs Messages) CreditNsgo() string { return msgs.text(textCreditNsgo) }
+
+// CreditToml says "Settings file read with BurntSushi/toml (MIT)"
+// in the language the app shows under cx.
+func CreditToml(cx *core.Scope) string { return For(cx).CreditToml() }
+
+// CreditToml is the package's CreditToml in the language of msgs.
+func (msgs Messages) CreditToml() string { return msgs.text(textCreditToml) }
+
+// OpenLink says "Open {name}"
+// in the language the app shows under cx.
+//
+// Label of the button that opens a project's web page; name is the project.
+func OpenLink(cx *core.Scope, name string) string { return For(cx).OpenLink(name) }
+
+// OpenLink is the package's OpenLink in the language of msgs.
+func (msgs Messages) OpenLink(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenLink(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].OpenLink; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Open " + msgs.arg(name)
+		case "zh-Hans":
+			return "打开 " + name
+		}
+	}
+}

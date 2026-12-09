@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
+	"dr-launcher/internal/config"
 	"dr-launcher/internal/programs"
 )
 
@@ -52,7 +53,7 @@ func startLauncher(t *testing.T) (*nsgotest.App, chan string) {
 		c.programs.Set(seed)
 		icons := NewIcons(cx)
 		icons.load = fakeIcon
-		return Launcher(cx, c, icons)
+		return Launcher(cx, c, icons, config.Default)
 	}, nsgotest.Size(WindowWidth, 320),
 		nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 	return app, launched
@@ -128,7 +129,7 @@ func TestArrowKeysMoveSelection(t *testing.T) {
 	app.Key("up")
 	app.Key("down")
 	app.Key("enter")
-	first := programs.Search(seed, "visual studio", MaxResults)
+	first := programs.Search(seed, "visual studio", config.Default().Search.MaxResults)
 	if got, want := waitLaunch(t, launched), first[1].Path; got != want {
 		t.Fatalf("Down, Up, Down, Enter launched %q, want the second result %q", got, want)
 	}
@@ -218,13 +219,13 @@ func TestListScrolls(t *testing.T) {
 		c.programs.Set(many)
 		icons := NewIcons(cx)
 		icons.load = fakeIcon
-		return Launcher(cx, c, icons)
+		return Launcher(cx, c, icons, config.Default)
 	}, nsgotest.Size(WindowWidth, 600), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 	app.Type("id:query", "app")
 	app.Settle()
 	list := app.Find("id:results").WindowFrame()
-	if list.Size.Height != ListMaxHeight {
-		t.Fatalf("the list is %v high, want %v", list.Size.Height, ListMaxHeight)
+	if list.Size.Height != listMaxHeight(4) {
+		t.Fatalf("the list is %v high, want %v", list.Size.Height, listMaxHeight(4))
 	}
 	inView := func(name string) bool {
 		r := app.Find("id:result-" + name).WindowFrame()
@@ -281,8 +282,8 @@ func TestScreenshots(t *testing.T) {
 				c.programs.Set(seed)
 				icons := NewIcons(cx)
 				icons.load = fakeIcon
-				return Launcher(cx, c, icons)
-			}, nsgotest.Size(WindowWidth, 4+SearchBoxHeight+3+1+ListMaxHeight), nsgotest.Environment(core.Environment{
+				return Launcher(cx, c, icons, config.Default)
+			}, nsgotest.Size(WindowWidth, 4+SearchBoxHeight+3+1+listMaxHeight(4)), nsgotest.Environment(core.Environment{
 				OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Dark: dark}))
 			app.Type("id:query", "s")
 			app.Settle()

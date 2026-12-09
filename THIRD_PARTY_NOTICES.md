@@ -55,6 +55,17 @@ PowerToys Run draws with this theme, so `theme.go` uses its light and dark color
 
 DR Launcher depends on NSGo as an unmodified Go module, the UI engine, and links it into the executable. No NSGo source file is copied into this repository or modified.
 
+The settings window (`settingsview.go`) follows the layout of NSGo's gallery example (`examples/gallery`, commit `d8aba68299f40c17a8924a0b0f006db59d6b2411`): a sidebar over Mica, a page title, and grouped rows of settings. It is built from NSGo's own `ui` components (`SidebarShell`, `Sidebar`, `FormSection`, `FormRow`, `Select`, `Switch`, `NumberInput`, `Button`), used through their public API; no gallery code is copied.
+
+## BurntSushi/toml
+
+- Project: https://github.com/BurntSushi/toml
+- License: MIT ([`licenses/BurntSushi-toml-LICENSE.txt`](licenses/BurntSushi-toml-LICENSE.txt))
+- Copyright (c) 2013 TOML authors
+- Version used: v1.6.0
+
+`internal/config` reads the settings file (`config.toml`) with it, as an unmodified Go module linked into the executable.
+
 ## System fonts
 
 Segoe UI, Microsoft YaHei UI and Segoe Fluent Icons are fonts Windows ships. DR Launcher names them and uses them where Windows has them, and does not distribute them. The app and tray icons are original, drawn by `tools/genicon`.

@@ -1,0 +1,259 @@
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/draw"
+	"image/png"
+	"log"
+	"slices"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"dr-launcher/internal/config"
+	"dr-launcher/internal/programs"
+	"dr-launcher/locales"
+)
+
+// openPath opens a file or folder as Explorer would; tests replace it.
+var openPath = programs.Launch
+
+// hotkeyChoices are the shortcuts the settings offer; one written in the
+// file by hand is offered too.
+var hotkeyChoices = []string{"alt+space", "ctrl+space", "alt+shift+space", "ctrl+alt+space", "ctrl+shift+space"}
+
+// SettingsDeps is what the settings window shows besides the settings:
+// the programs found, and the global shortcut's registration.
+type SettingsDeps struct {
+	Catalog *Catalog
+	Hotkey  func() core.HotKeyState
+}
+
+// SettingsView is the settings window, laid out as NSGo's gallery: a
+// sidebar of pages on the window's Mica beside the selected page's cards.
+// Every control writes the settings file at once.
+func SettingsView(cx *core.Scope, s *Settings, deps SettingsDeps) core.Node {
+	page := core.NewSignal(cx, "general")
+	pages := []struct {
+		id    string
+		icon  func() *core.SVG
+		title func(*core.Scope) string
+		body  func(*core.Scope, *Settings, SettingsDeps) []core.Node
+	}{
+		{"general", lucide.Settings, locales.NavGeneral, generalPage},
+		{"appearance", lucide.Palette, locales.NavAppearance, appearancePage},
+		{"search", lucide.Search, locales.NavSearch, searchPage},
+		{"about", lucide.Info, locales.NavAbout, aboutPage},
+	}
+	var items []ui.SidebarItem
+	for _, p := range pages {
+		items = append(items, ui.SidebarItem{ID: p.id, Text: p.title(cx), Icon: p.icon, TestID: "nav-" + p.id})
+	}
+	colors := ui.ColorsOf(cx)
+	return ui.SidebarShell{TestID: "settings", DefaultWidth: 240, MinWidth: 200, MaxWidth: 320,
+		Sidebar: []core.Node{brand(cx), ui.Sidebar{TestID: "settings-nav", Sections: []ui.SidebarSection{{Items: items}},
+			Selected: page.Get, OnSelect: page.Set}},
+		Header: []core.Node{ui.Textf(func() string {
+			for _, p := range pages {
+				if p.id == page.Get() {
+					return p.title(cx)
+				}
+			}
+			return ""
+		}, 13, ui.Bold, colors.Text)},
+		Content: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
+			id := page.Get()
+			return core.Func(func(cx *core.Scope) core.Node {
+				var body []core.Node
+				for _, p := range pages {
+					if p.id == id {
+						body = p.body(cx, s, deps)
+					}
+				}
+				return core.Scroll{Style: ui.FillRest, Children: []core.Node{core.View{TestID: "page-" + id,
+					Style:    core.Style{Padding: core.Symmetric(20, 24), Gap: 24, MaxWidth: core.Pt(760)},
+					Children: append([]core.Node{problemNote(cx, s)}, body...)}}}
+			})
+		})},
+	}
+}
+
+// brand is the app's icon and name atop the sidebar.
+func brand(cx *core.Scope) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Padding: core.Edges{Left: 16, Right: 16, Bottom: 12}},
+		Children: []core.Node{
+			core.Image{Source: core.ImageSource{Pixels: logo(), Size: core.Size{Width: 20, Height: 20}},
+				Style: core.Style{Width: core.Pt(20), Height: core.Pt(20)}},
+			ui.Textf(func() string { return locales.AppName(cx) }, 14, ui.Bold, colors.Text),
+		}}
+}
+
+// logo is the tray icon's picture, premultiplied for core.Image.
+var logo = func() func() *image.RGBA {
+	var img *image.RGBA
+	return func() *image.RGBA {
+		if img == nil {
+			src, err := png.Decode(bytes.NewReader(trayIcon))
+			if err != nil {
+				log.Printf("logo: %v", err)
+				return image.NewRGBA(image.Rect(0, 0, 1, 1))
+			}
+			img = image.NewRGBA(src.Bounds())
+			draw.Draw(img, img.Bounds(), src, src.Bounds().Min, draw.Src)
+		}
+		return img
+	}
+}()
+
+// problemNote says what was wrong with the settings file, while something
+// was.
+func problemNote(cx *core.Scope, s *Settings) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.Show{When: func() bool { return s.Problem().Text != "" }, Then: func(cx *core.Scope) core.Node {
+		return core.View{TestID: "settings-problem", StyleFunc: func() core.Style {
+			return core.Style{Direction: core.Row, Gap: 10, Padding: core.Symmetric(10, 12), CornerRadius: 8, BorderWidth: 1,
+				BorderColor: ui.Alpha(colors.Warn(), 0.5), Background: ui.Alpha(colors.Warn(), 0.12)}
+		}, Children: []core.Node{
+			ui.Icon(lucide.TriangleAlert, 16, colors.Warn),
+			ui.Textf(func() string {
+				if p := s.Problem(); p.Unreadable {
+					return locales.SettingsUnreadable(cx, p.Text)
+				} else {
+					return locales.SettingsFixed(cx, p.Text)
+				}
+			}, 13, ui.Regular, colors.Text),
+		}}
+	}}
+}
+
+// update returns a function that changes one setting.
+func update[T any](s *Settings, set func(c *config.Config, v T)) func(T) {
+	return func(v T) { s.Update(func(c *config.Config) { set(c, v) }) }
+}
+
+func generalPage(cx *core.Scope, s *Settings, deps SettingsDeps) []core.Node {
+	hotkey := func() string { return s.Get().General.Hotkey }
+	options := func() []ui.Option[string] {
+		keys := hotkeyChoices
+		if k := hotkey(); !slices.Contains(keys, k) {
+			keys = append(slices.Clone(keys), k)
+		}
+		var out []ui.Option[string]
+		for _, k := range keys {
+			out = append(out, ui.Option[string]{Value: k, Label: cx.KeyLabel(k), TestID: "hotkey-" + k})
+		}
+		return out
+	}
+	hotkeyState := func() string {
+		label := cx.KeyLabel(hotkey())
+		switch deps.Hotkey() {
+		case core.HotKeyRegistered:
+			return locales.HotkeyRegistered(cx, label)
+		case core.HotKeyTaken, core.HotKeyUnsupported:
+			return locales.HotkeyUnavailable(cx, label)
+		}
+		return locales.HotkeyPending(cx, label)
+	}
+	return []core.Node{
+		ui.FormSection{Children: []core.Node{
+			ui.FormRow{Icon: lucide.Keyboard, Title: locales.HotkeyTitle(cx), DetailFunc: func() string {
+				return locales.HotkeyDetail(cx) + "\n" + hotkeyState()
+			}, TestID: "row-hotkey",
+				Control: ui.Select[string]{OptionsFunc: options, Value: hotkey, Label: locales.HotkeyTitle(cx), TestID: "hotkey",
+					OnChange: update(s, func(c *config.Config, k string) { c.General.Hotkey = k }), Style: core.Style{Width: core.Pt(180)}}},
+			ui.FormRow{Icon: lucide.Power, Title: locales.LaunchAtLogin(cx), Detail: locales.LaunchAtLoginDetail(cx),
+				Control: ui.Switch{Checked: func() bool { return s.Get().General.LaunchAtLogin }, Label: locales.LaunchAtLogin(cx), TestID: "launch-at-login",
+					OnChange: update(s, func(c *config.Config, on bool) { c.General.LaunchAtLogin = on })}},
+			ui.FormRow{Icon: lucide.Eraser, Title: locales.ClearQuery(cx), Detail: locales.ClearQueryDetail(cx),
+				Control: ui.Switch{Checked: func() bool { return s.Get().General.ClearQuery }, Label: locales.ClearQuery(cx), TestID: "clear-query",
+					OnChange: update(s, func(c *config.Config, on bool) { c.General.ClearQuery = on })}},
+		}},
+	}
+}
+
+func appearancePage(cx *core.Scope, s *Settings, _ SettingsDeps) []core.Node {
+	themes := []ui.Option[string]{{Value: "system", Label: locales.ThemeSystem(cx)}, {Value: "light", Label: locales.ThemeLight(cx)},
+		{Value: "dark", Label: locales.ThemeDark(cx)}}
+	backdrops := []ui.Option[string]{{Value: "mica", Label: locales.BackdropMica(cx)}, {Value: "acrylic", Label: locales.BackdropAcrylic(cx)},
+		{Value: "none", Label: locales.BackdropNone(cx)}}
+	return []core.Node{
+		ui.FormSection{Children: []core.Node{
+			ui.FormRow{Icon: lucide.SunMoon, Title: locales.ThemeTitle(cx), Detail: locales.ThemeDetail(cx),
+				Control: ui.Select[string]{Options: themes, Value: func() string { return s.Get().Appearance.Theme }, Label: locales.ThemeTitle(cx),
+					TestID: "theme", OnChange: update(s, func(c *config.Config, v string) { c.Appearance.Theme = v }), Style: core.Style{Width: core.Pt(180)}}},
+			ui.FormRow{Icon: lucide.Layers, Title: locales.BackdropTitle(cx), Detail: locales.BackdropDetail(cx),
+				Control: ui.Select[string]{Options: backdrops, Value: func() string { return s.Get().Appearance.Backdrop }, Label: locales.BackdropTitle(cx),
+					TestID: "backdrop", OnChange: update(s, func(c *config.Config, v string) { c.Appearance.Backdrop = v }), Style: core.Style{Width: core.Pt(180)}}},
+		}},
+	}
+}
+
+func searchPage(cx *core.Scope, s *Settings, deps SettingsDeps) []core.Node {
+	number := func(get func(config.Config) int, set func(*config.Config, int), lo, hi, step int, id, label string) core.Node {
+		return ui.NumberInput{Value: func() float64 { return float64(get(s.Get())) }, Min: float64(lo), Max: float64(hi), Step: float64(step),
+			OnChange: func(v float64) { s.Update(func(c *config.Config) { set(c, int(v)) }) },
+			Label:    label, TestID: id, Style: core.Style{Width: core.Pt(120)}}
+	}
+	return []core.Node{
+		ui.FormSection{Children: []core.Node{
+			ui.FormRow{Icon: lucide.Rows3, Title: locales.VisibleResults(cx), Detail: locales.VisibleResultsDetail(cx),
+				Control: number(func(c config.Config) int { return c.Search.VisibleResults }, func(c *config.Config, v int) { c.Search.VisibleResults = v },
+					config.MinVisibleResults, config.MaxVisibleResults, 1, "visible-results", locales.VisibleResults(cx))},
+			ui.FormRow{Icon: lucide.ListOrdered, Title: locales.MaxResults(cx), Detail: locales.MaxResultsDetail(cx),
+				Control: number(func(c config.Config) int { return c.Search.MaxResults }, func(c *config.Config, v int) { c.Search.MaxResults = v },
+					config.MinMaxResults, config.MaxMaxResults, 5, "max-results", locales.MaxResults(cx))},
+			ui.FormRow{Icon: lucide.Globe, Title: locales.InternetShortcuts(cx), Detail: locales.InternetShortcutsDetail(cx),
+				Control: ui.Switch{Checked: func() bool { return s.Get().Search.InternetShortcuts }, Label: locales.InternetShortcuts(cx), TestID: "internet-shortcuts",
+					OnChange: update(s, func(c *config.Config, on bool) { c.Search.InternetShortcuts = on })}},
+		}},
+		ui.FormSection{Children: []core.Node{
+			ui.FormRow{Icon: lucide.FolderSearch, Title: locales.ProgramIndex(cx), TestID: "row-index",
+				DetailFunc: func() string { return locales.ProgramIndexDetail(cx, len(deps.Catalog.Programs())) },
+				Control:    ui.Button{Text: locales.Rescan(cx), Icon: lucide.RefreshCw, OnPress: deps.Catalog.Reload, TestID: "rescan"}},
+		}},
+	}
+}
+
+func aboutPage(cx *core.Scope, s *Settings, _ SettingsDeps) []core.Node {
+	info := core.App()
+	version := info.Version
+	if info.Development {
+		version += " (dev)"
+	}
+	link := func(icon func() *core.SVG, text func(*core.Scope) string, name, url string) core.Node {
+		return ui.FormRow{Icon: icon, Title: text(cx),
+			Control: ui.IconButton{Icon: lucide.ExternalLink, Label: locales.OpenLink(cx, name), Tooltip: func() string { return url },
+				OnPress: func() { cx.OpenURL(url, nil) }}}
+	}
+	path := s.Path()
+	return []core.Node{
+		ui.FormSection{Children: []core.Node{
+			ui.FormRow{Icon: lucide.Info, Title: locales.VersionTitle(cx), Detail: locales.AppName(cx) + " " + version},
+			ui.FormRow{Icon: lucide.FileCog, Title: locales.SettingsFile(cx), Detail: path, TestID: "row-settings-file",
+				Control: ui.HStack{Gap: 8, Children: []core.Node{
+					ui.Button{Text: locales.OpenFile(cx), TestID: "open-settings-file", Disabled: func() bool { return path == "" },
+						OnPress: func() { goRun(path, openPath) }},
+					ui.Button{Text: locales.ShowInFolder(cx), Disabled: func() bool { return path == "" },
+						OnPress: func() { revealInFolder(cx, path) }},
+				}}},
+		}},
+		ui.FormSection{TitleFunc: func() string { return locales.CreditsTitle(cx) }, Children: []core.Node{
+			link(lucide.Sparkles, locales.CreditFlow, "Flow Launcher", "https://github.com/Flow-Launcher/Flow.Launcher"),
+			link(lucide.Wrench, locales.CreditPowerToys, "PowerToys", "https://github.com/microsoft/PowerToys"),
+			link(lucide.Palette, locales.CreditWpf, "WPF", "https://github.com/dotnet/wpf"),
+			link(lucide.Boxes, locales.CreditNsgo, "NSGo", "https://github.com/nsgo-dev/nsgo"),
+			link(lucide.FileCode, locales.CreditToml, "BurntSushi/toml", "https://github.com/BurntSushi/toml"),
+		}},
+	}
+}
+
+// openSettingsWindow opens the settings, or brings them forward.
+func openSettingsWindow(app *core.Scope, s *Settings, deps SettingsDeps) {
+	desktop.OpenWindow(app, desktop.WindowOptions{Title: locales.SettingsTitle(app), Width: 880, Height: 620, Key: "settings",
+		Material: desktop.WindowMaterialSidebar, Constraints: desktop.WindowConstraints{MinWidth: 640, MinHeight: 420}},
+		func(cx *core.Scope) core.Node { return SettingsView(cx, s, deps) })
+}

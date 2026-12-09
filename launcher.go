@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"dr-launcher/internal/accent"
+	"dr-launcher/internal/config"
 	"dr-launcher/internal/programs"
 	"dr-launcher/locales"
 )
@@ -21,19 +22,46 @@ const (
 	// SearchBoxHeight is LauncherControl's: its 32 high row inside 12
 	// above and below. The search box's border adds 4 above and 3 below.
 	SearchBoxHeight = 56
-	// VisibleResults is how many results show before the list scrolls,
-	// PowerToys Run's default MaximumNumberOfResults.
-	VisibleResults = 4
 	// rowPitch is a result's ListViewItem: a 44 high grid inside 4 of
 	// padding and a 1 border on each side, then 2 below.
 	rowPitch = 56
 	// listTop is the space above the first result.
 	listTop = 12
-	// ListMaxHeight is ResultsViewModel.MaxHeight.
-	ListMaxHeight = VisibleResults*rowPitch + 16
-	// MaxResults is how many programs the list holds, to scroll through.
-	MaxResults = 30
 )
+
+// listMaxHeight is ResultsViewModel.MaxHeight for visible results before
+// the list scrolls (search.visible_results, PowerToys Run's
+// MaximumNumberOfResults, 4 by default).
+func listMaxHeight(visible int) core.Points { return core.Points(visible*rowPitch + 16) }
+
+// launcherMaxHeight is the panel's height at its tallest: the search box
+// in its border, the divider and the longest list the settings allow.
+var launcherMaxHeight = 4 + SearchBoxHeight + 3 + 1 + listMaxHeight(config.MaxVisibleResults)
+
+// material is the backdrop the settings name.
+func material(backdrop string) core.WindowMaterial {
+	switch backdrop {
+	case "acrylic":
+		return core.WindowMaterialAcrylic
+	case "none":
+		return core.WindowMaterialNone
+	}
+	return core.WindowMaterialMica
+}
+
+// searchable is the programs the settings let the launcher list.
+func searchable(progs []programs.Program, c config.Config) []programs.Program {
+	if c.Search.InternetShortcuts {
+		return progs
+	}
+	var out []programs.Program
+	for _, p := range progs {
+		if p.Ext != "url" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 // These start programs; tests replace them.
 var (
@@ -94,7 +122,7 @@ func actionsFor(p programs.Program) []action {
 // PowerToys Run. Up and Down move the selection, Enter starts the selected
 // program, the context buttons' keys run them, and Escape hides the
 // launcher.
-func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
+func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons, settings func() config.Config) core.Node {
 	win := desktop.CurrentWindow(cx)
 	th := ThemeOf(cx)
 	query := core.NewSignal(cx, "")
@@ -106,7 +134,8 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	var scrollY core.Points
 
 	cx.Effect(func() {
-		hs := programs.Search(catalog.Programs(), query.Get(), MaxResults)
+		c := settings()
+		hs := programs.Search(searchable(catalog.Programs(), c), query.Get(), c.Search.MaxResults)
 		hits.Set(hs)
 		selected.Set(0)
 		paths := make([]string, len(hs))
@@ -120,16 +149,22 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 	// pick up programs installed and accent colors chosen since.
 	cx.Effect(func() {
 		if win.Visible() {
-			query.Set("")
+			if core.Untracked(cx, settings).General.ClearQuery {
+				query.Set("")
+			}
 			input.Focus()
 			catalog.Reload()
 			shades = accent.Read()
 		}
 	})
 
+	cx.Effect(func() { cx.SetWindowMaterial(material(settings().Appearance.Backdrop)) })
+	maxHeight := func() core.Points { return listMaxHeight(settings().Search.VisibleResults) }
+
 	// Keep the selected result in view, as the list's ScrollIntoView does.
 	cx.Effect(func() {
 		i := selected.Get()
+		view := maxHeight()
 		top := core.Points(listTop + i*rowPitch)
 		off := scrollY
 		switch {
@@ -137,8 +172,8 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 			off = 0
 		case top < off:
 			off = top
-		case top+rowPitch > off+ListMaxHeight:
-			off = top + rowPitch - ListMaxHeight
+		case top+rowPitch > off+view:
+			off = top + rowPitch - view
 		}
 		if off != scrollY {
 			scrollY = off
@@ -196,8 +231,8 @@ func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons) core.Node {
 							return core.Style{Height: core.Pt(1), Background: th.Divider()}
 						}},
 						core.Scroll{Ref: list, NoShrink: true, TestID: "results",
-							Style:    core.Style{MaxHeight: core.Pt(ListMaxHeight)},
-							OnScroll: func(e core.ScrollEvent) { scrollY = e.Offset.Y },
+							StyleFunc: func() core.Style { return core.Style{MaxHeight: core.Pt(maxHeight())} },
+							OnScroll:  func(e core.ScrollEvent) { scrollY = e.Offset.Y },
 							Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Top: listTop, Right: 12, Left: 12}},
 								Children: []core.Node{
 									core.Each(hits.Get, func(h programs.Hit) string { return h.Path },

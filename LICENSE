@@ -29,4 +29,6 @@ Corporation, with colors of the WPF Fluent theme
 (https://github.com/dotnet/wpf), Copyright (c) .NET Foundation and
 Contributors, both under the MIT License; and the software links NSGo
 (https://github.com/nsgo-dev/nsgo), Copyright 2026 ONEO, under the Apache
-License 2.0. See THIRD_PARTY_NOTICES.md and licenses/.
+License 2.0, and BurntSushi/toml (https://github.com/BurntSushi/toml),
+Copyright (c) 2013 TOML authors, under the MIT License. See
+THIRD_PARTY_NOTICES.md and licenses/.

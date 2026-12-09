@@ -27,7 +27,69 @@ trayTooltip:
   description: The tray icon's tooltip; hotkey is the shortcut that shows the launcher, such as Alt+Space.
 showLauncher: Show launcher
 reloadPrograms: Reload programs
+openSettings:
+  message: Settings…
+  description: The tray menu's item that opens the settings window.
 hotkeyUnavailable:
   message: "{hotkey} is used by another app"
   description: A disabled tray menu item shown when the global shortcut could not be registered.
 quit: Quit
+settingsTitle:
+  message: DR Launcher settings
+  description: The settings window's title.
+navGeneral: General
+navAppearance: Appearance
+navSearch: Search
+navAbout: About
+hotkeyTitle:
+  message: Activation shortcut
+  description: Settings row of the global shortcut that shows the launcher.
+hotkeyDetail: Shows and hides the launcher from any app.
+hotkeyRegistered:
+  message: "{hotkey} is ready"
+  description: Under the shortcut row once Windows registered it.
+hotkeyPending: "Registering {hotkey}…"
+launchAtLogin: Launch at login
+launchAtLoginDetail: Start DR Launcher when you sign in to Windows.
+clearQuery: Clear the previous query on open
+clearQueryDetail: Start from an empty search box each time the launcher shows.
+themeTitle: Theme
+themeDetail: Light or dark, or as Windows is set.
+themeSystem: Use system setting
+themeLight: Light
+themeDark: Dark
+backdropTitle: Launcher backdrop
+backdropDetail: The material behind the launcher.
+backdropMica: Mica
+backdropAcrylic: Acrylic
+backdropNone: None
+visibleResults: Results shown before scrolling
+visibleResultsDetail: PowerToys Run shows 4.
+maxResults: Maximum results
+maxResultsDetail: How many programs the list holds.
+internetShortcuts: Include Internet shortcuts
+internetShortcutsDetail: List the Start Menu's .url files.
+programIndex: Program index
+programIndexDetail:
+  message: "{count, plural, one {# program} other {# programs}} from the Start Menu"
+  description: Under the program index row; count is how many programs were found.
+rescan: Rescan
+versionTitle: Version
+settingsFile: Settings file
+openFile: Open
+showInFolder: Show in folder
+settingsFixed:
+  message: "Some values in the settings file were invalid and were reset: {problem}"
+  description: A note atop the settings; problem lists the keys and the values that were wrong.
+settingsUnreadable:
+  message: "The settings file could not be read, so the settings were left as they were: {problem}"
+  description: A note atop the settings; problem is the TOML error.
+creditsTitle: Open-source credits
+creditFlow: Fuzzy matching ported from Flow Launcher (MIT)
+creditPowerToys: Launcher design reproduced from PowerToys Run (MIT)
+creditWpf: Launcher colors from the WPF Fluent theme (MIT)
+creditNsgo: Built with NSGo (Apache License 2.0)
+creditToml: Settings file read with BurntSushi/toml (MIT)
+openLink:
+  message: "Open {name}"
+  description: Label of the button that opens a project's web page; name is the project.

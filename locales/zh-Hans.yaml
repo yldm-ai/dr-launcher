@@ -9,5 +9,51 @@ openInConsole: "在控制台中打开路径（{shortcut}）"
 trayTooltip: "DR 启动器（{hotkey}）"
 showLauncher: 显示启动器
 reloadPrograms: 重新加载程序
+openSettings: 设置…
 hotkeyUnavailable: "{hotkey} 已被其他应用占用"
 quit: 退出
+settingsTitle: DR 启动器设置
+navGeneral: 常规
+navAppearance: 外观
+navSearch: 搜索
+navAbout: 关于
+hotkeyTitle: 激活快捷键
+hotkeyDetail: 在任意应用中呼出或隐藏启动器。
+hotkeyRegistered: "{hotkey} 已生效"
+hotkeyPending: "正在注册 {hotkey}…"
+launchAtLogin: 开机时启动
+launchAtLoginDetail: 登录 Windows 时自动启动 DR 启动器。
+clearQuery: 呼出时清空上次的搜索
+clearQueryDetail: 每次呼出启动器时，搜索框从空白开始。
+themeTitle: 主题
+themeDetail: 浅色、深色，或跟随 Windows 设置。
+themeSystem: 跟随系统
+themeLight: 浅色
+themeDark: 深色
+backdropTitle: 启动器背景材质
+backdropDetail: 启动器背后的材质。
+backdropMica: 云母
+backdropAcrylic: 亚克力
+backdropNone: 无
+visibleResults: 滚动前显示的结果数
+visibleResultsDetail: PowerToys Run 默认显示 4 个。
+maxResults: 最多结果数
+maxResultsDetail: 结果列表最多列出多少个程序。
+internetShortcuts: 包含 Internet 快捷方式
+internetShortcutsDetail: 列出「开始」菜单里的 .url 文件。
+programIndex: 程序索引
+programIndexDetail: "已从「开始」菜单索引 {count} 个程序"
+rescan: 重新扫描
+versionTitle: 版本
+settingsFile: 配置文件
+openFile: 打开
+showInFolder: 在文件夹中显示
+settingsFixed: "配置文件中有无效的值，已恢复为默认值：{problem}"
+settingsUnreadable: "无法读取配置文件，设置保持不变：{problem}"
+creditsTitle: 开源致谢
+creditFlow: 模糊匹配算法移植自 Flow Launcher（MIT）
+creditPowerToys: 启动器界面复刻自 PowerToys Run（MIT）
+creditWpf: 启动器配色取自 WPF Fluent 主题（MIT）
+creditNsgo: 基于 NSGo 构建（Apache License 2.0）
+creditToml: 用 BurntSushi/toml 读写配置文件（MIT）
+openLink: "打开 {name}"
