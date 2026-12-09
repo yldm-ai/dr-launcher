@@ -83,6 +83,7 @@ DR Launcher 每个用户只运行一份，再次启动只会把请求交给已�
 | `internal/matcher` | 移植自 Flow Launcher `StringMatcher` 的模糊匹配算法 |
 | `internal/programs` | 「开始」菜单和打包应用扫描、别名、搜索排序，以及通过 `ShellExecuteW` 启动程序（含管理员、其他用户、控制台） |
 | `internal/shellicon` | 通过 `IShellItemImageFactory` 读取程序图标 |
+| `internal/nobeep` | 让输入框不再响铃：把 RichEdit（msftedit.dll）导入的 `MessageBeep` 换成空函数 |
 | `internal/accent` | 读取系统强调色 |
 | `internal/traypin` | 让托盘图标首次显示在任务栏上 |
 | `scripts/` | 编译、一键运行、打包便携版的 PowerShell 脚本 |

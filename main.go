@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
 	"dr-launcher/internal/config"
+	"dr-launcher/internal/nobeep"
 	"dr-launcher/internal/traypin"
 	"dr-launcher/locales"
 )
@@ -32,7 +33,14 @@ var trayIcon []byte
 // right click, finish before the app's menu takes the focus.
 const menuDelay = 150 * time.Millisecond
 
-func main() { nsgo.Run(App, nsgo.HideDock()) }
+func main() {
+	// The search box must not beep at a key it can do nothing with, as
+	// PowerToys Run's does not.
+	if err := nobeep.Silence(); err != nil {
+		log.Printf("silencing RichEdit: %v", err)
+	}
+	nsgo.Run(App, nsgo.HideDock())
+}
 
 // App opens the launcher panel, its global shortcut, its tray icon and
 // menu, and follows the settings file. The app keeps running with no
