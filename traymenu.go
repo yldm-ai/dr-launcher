@@ -24,6 +24,7 @@ type menuItem struct {
 func TrayMenu(cx *core.Scope, items func() []menuItem) core.Node {
 	win := desktop.CurrentWindow(cx)
 	th := ThemeOf(cx)
+	roundWindow(cx)
 	focused := core.NewSignal(cx, -1)
 	cx.Effect(func() {
 		if win.Visible() {

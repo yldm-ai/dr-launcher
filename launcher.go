@@ -124,6 +124,7 @@ func actionsFor(p programs.Program) []action {
 // launcher.
 func Launcher(cx *core.Scope, catalog *Catalog, icons *Icons, settings func() config.Config) core.Node {
 	win := desktop.CurrentWindow(cx)
+	roundWindow(cx)
 	th := ThemeOf(cx)
 	query := core.NewSignal(cx, "")
 	selected := core.NewSignal(cx, 0)
