@@ -1,0 +1,14 @@
+name: DR Launcher
+id: dev.drlauncher.app
+version: 0.2.0
+
+# Drawn by tools/genicon (go run ./tools/genicon).
+icon:
+  png: assets/Icon.png
+
+dev:
+  target: native
+
+build:
+  output: dist
+  targets: [windows]

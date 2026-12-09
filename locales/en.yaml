@@ -1,0 +1,30 @@
+appName:
+  message: DR Launcher
+  description: The app's name, which its packages list it under in each language.
+searchPlaceholder:
+  message: Search programs
+  description: The launcher's search box before anything is typed.
+noResults:
+  message: No matching programs
+  description: Shown under the search box when the query matches nothing.
+trayTooltip:
+  message: "DR Launcher ({hotkey})"
+  description: The tray icon's tooltip; hotkey is the shortcut that shows the launcher, such as Alt+Space.
+hintSelect:
+  message: Select
+  description: Footer hint beside the Up and Down keys.
+hintOpen:
+  message: Open
+  description: Footer hint beside the Enter key, which starts the selected program.
+hintOpenFolder:
+  message: Open file location
+  description: Footer hint beside Ctrl+Enter, which shows the program in Explorer.
+hintClose:
+  message: Close
+  description: Footer hint beside the Esc key, which hides the launcher.
+showLauncher: Show launcher
+reloadPrograms: Reload programs
+hotkeyUnavailable:
+  message: "{hotkey} is used by another app"
+  description: A disabled tray menu item shown when the global shortcut could not be registered.
+quit: Quit
