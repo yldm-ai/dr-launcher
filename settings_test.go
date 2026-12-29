@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"dr-launcher/internal/config"
+	"dr-launcher/locales"
 )
 
 var desktopEnv = nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"})
@@ -28,6 +29,15 @@ func startSettings(t *testing.T, env core.Environment) (*nsgotest.App, *Settings
 	return app, s
 }
 
+// settingsNow reads the settings on the app's goroutine, which owns them:
+// not the test's under -target windows.
+func settingsNow(app *nsgotest.App, s *Settings) config.Config {
+	var c config.Config
+	app.Post(func() { c = s.Get() })
+	app.Settle()
+	return c
+}
+
 func TestSettingsSwitchesWrite(t *testing.T) {
 	app, s := startSettings(t, core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"})
 	if !app.Exists("id:page-general") {
@@ -42,7 +52,7 @@ func TestSettingsSwitchesWrite(t *testing.T) {
 		t.Errorf("the brand sits %v below the window's top, not in its header", got)
 	}
 	app.Press("id:clear-query")
-	if s.Get().General.ClearQuery {
+	if settingsNow(app, s).General.ClearQuery {
 		t.Error("the switch left clear_query_on_show on")
 	}
 
@@ -52,7 +62,7 @@ func TestSettingsSwitchesWrite(t *testing.T) {
 		t.Log("the index row has no text of its own")
 	}
 	app.Press("id:internet-shortcuts")
-	if s.Get().Search.InternetShortcuts {
+	if settingsNow(app, s).Search.InternetShortcuts {
 		t.Error("the switch left internet_shortcuts on")
 	}
 }
@@ -65,8 +75,69 @@ func TestSettingsSelect(t *testing.T) {
 	app.Settle()
 	app.Press("text:Acrylic")
 	app.Settle()
-	if got := s.Get().Appearance.Backdrop; got != "acrylic" {
+	if got := settingsNow(app, s).Appearance.Backdrop; got != "acrylic" {
 		t.Errorf("backdrop = %q after choosing Acrylic", got)
+	}
+}
+
+// TestSettingsTextSize holds the text ui's components draw to the settings'
+// sizes, 2 points over ui's own.
+func TestSettingsTextSize(t *testing.T) {
+	app, _ := startSettings(t, core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"})
+	size := func(what, selector string, want core.Points) {
+		t.Helper()
+		if got := app.SpanStyle(selector).Font.Size; got != want {
+			t.Errorf("%s is %v points, want %v", what, got, want)
+		}
+	}
+	app.Press("id:nav-appearance")
+	app.Settle()
+	size("a select's value", "text:Mica", 15)
+	app.Press("id:backdrop")
+	app.Settle()
+	size("a select's option", "text:Acrylic", 15)
+	app.Press("text:Acrylic")
+	app.Settle()
+
+	app.Press("id:nav-search")
+	app.Settle()
+	if got := app.Find("id:visible-results >> role:spinbutton").Input.Style.Font.Size; got != 15 {
+		t.Errorf("a number is %v points, want 15", got)
+	}
+
+	app.Press("id:nav-about")
+	app.Settle()
+	app.Hover("label:" + locales.In("en-US").OpenLink("NSGo"))
+	app.Advance(time.Second)
+	size("a link's tooltip", "text:https://github.com/nsgo-dev/nsgo", 14)
+}
+
+// TestSettingsPagesOpenAtTop scrolls a page and opens another, which starts
+// at its top.
+func TestSettingsPagesOpenAtTop(t *testing.T) {
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		c := NewCatalog(cx)
+		c.programs.Set(seed)
+		return SettingsView(cx, OpenSettings(cx, ""), SettingsDeps{Catalog: c, Hotkey: func() core.HotKeyState { return core.HotKeyRegistered }})
+	}, nsgotest.Size(880, 150), desktopEnv)
+	pages := []string{"general", "appearance", "search", "about"}
+	offset := func(page string) core.Points {
+		return app.Find("id:page-" + page).Parent.Offset.Y
+	}
+	for i, page := range pages {
+		app.Press("id:nav-" + page)
+		app.Settle()
+		app.Scroll("id:page-"+page, 20)
+		app.Settle()
+		if offset(page) == 0 {
+			t.Fatalf("the %s page does not scroll", page)
+		}
+		next := pages[(i+1)%len(pages)]
+		app.Press("id:nav-" + next)
+		app.Settle()
+		if got := offset(next); got != 0 {
+			t.Errorf("the %s page opens %v points down after scrolling %s", next, got, page)
+		}
 	}
 }
 

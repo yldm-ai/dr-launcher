@@ -2,3 +2,7 @@
 /.nsgo/
 *.exe
 /out/
+.DS_Store
+._*
+Thumbs.db
+desktop.ini

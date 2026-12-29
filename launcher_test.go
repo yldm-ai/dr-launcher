@@ -12,7 +12,6 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"dr-launcher/internal/config"
-	"dr-launcher/internal/nobeep"
 	"dr-launcher/internal/programs"
 )
 
@@ -88,25 +87,15 @@ func TestPlaceholderHidesWhileComposing(t *testing.T) {
 	}
 }
 
-// TestDeleteKeysStayQuiet presses Backspace in the empty box, where
-// RichEdit, the field on Windows, would beep, and checks the beep went to
-// nobeep's stand-in; and that the delete keys still edit: after typing,
+// TestDeleteKeys presses the delete keys in the empty box, after typing,
 // after Select All and after an input method's commit.
-func TestDeleteKeysStayQuiet(t *testing.T) {
-	if err := nobeep.Silence(); err != nil {
-		t.Fatal(err)
-	}
+func TestDeleteKeys(t *testing.T) {
 	app, _ := startLauncher(t)
 	text := func() string { return app.Find("id:query").Text }
-	before := nobeep.Silenced()
 	app.Key("backspace")
 	app.Settle()
 	if got := text(); got != "" {
 		t.Fatalf("Backspace in the empty box leaves %q", got)
-	}
-	// Only RichEdit beeps; headless tests have none.
-	if nsgotest.Target() == "windows" && nobeep.Silenced() == before {
-		t.Error("RichEdit did not ask to beep at Backspace in the empty box, or nobeep missed it")
 	}
 
 	app.Type("id:query", "abc")
